@@ -5465,5 +5465,255 @@ refresh();
 })();
 </script>
 
+<!-- ===== Button voice feedback + polished home panel (behaviour inspired, original code) ===== -->
+<style>
+#anvayaPanel{width:min(420px,calc(100vw - 28px));max-height:calc(100dvh - 122px);overscroll-behavior:contain;scrollbar-gutter:stable}
+#anvayaPanel .va-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#anvayaPanel .va-close{min-width:52px;min-height:52px;padding:10px 14px;background:#fff;color:#7c2d1e}
+#anvayaPanel .va-status{display:inline-block;background:#fdf0d5;border:1px solid #e7cf9f;border-radius:999px;padding:7px 12px}
+#anvayaPanel .va-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0 4px}
+#anvayaPanel .va-grid button{min-height:58px;justify-content:center;text-align:center;border-radius:18px;padding:12px 10px;line-height:1.25}
+#anvayaPanel .va-grid button.va-grid-wide{grid-column:1/-1}
+#anvayaPanel .va-voice-toggle{display:flex;align-items:center;gap:10px;background:#fdf0d5;border-radius:14px;padding:11px 13px;margin-top:12px}
+#anvayaPanel .va-voice-toggle input{width:26px;height:26px;flex:0 0 auto}
+#anvayaPanel .va-key-note,#anvayaApiPanel .va-key-note{font-weight:700;background:#f3e8cf;border-radius:12px;padding:10px 12px}
+body.elder #anvayaPanel{font-size:18px}
+body.elder #anvayaPanel .va-grid button{min-height:68px;font-size:17px}
+@media(max-width:560px){#anvayaPanel{left:10px;right:10px;width:auto;bottom:calc(100px + env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 116px);padding:16px}
+#anvayaPanel .va-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:360px){#anvayaPanel .va-grid{grid-template-columns:1fr}}
+</style>
+<script>
+(function(){
+"use strict";
+var KEY="anvayaFamily.sarvamApiKey.v1",TOGGLE="anvayaFamily.voiceFeedback.v1";
+var PHRASES={
+en:{home:"Home is listening.",family:"Here is your family.",memories:"Here are your memories.",elder:"Elder Mode, big and clear.",send:"Send your voice home.",language:"Language changed with love.",question:"Today's question for home.",today:"Today at home.",call:"Ready to call family.",generic:"Anvaya is with you."},
+te:{home:"ఇల్లు వింటోంది.",family:"ఇది మీ కుటుంబం.",memories:"ఇవి మీ జ్ఞాపకాలు.",elder:"పెద్దల కోసం, పెద్దగా స్పష్టంగా.",send:"మీ గొంతును ఇంటికి పంపండి.",language:"భాష ప్రేమతో మారింది.",question:"ఈరోజు ఇంటి కోసం ప్రశ్న.",today:"ఈరోజు ఇంట్లో.",call:"కుటుంబానికి కాల్ చేయడానికి సిద్ధం.",generic:"అన్వయ మీతో ఉంది."},
+hi:{home:"घर सुन रहा है।",family:"यह आपका परिवार है।",memories:"ये आपकी यादें हैं।",elder:"बड़ों के लिए, बड़ा और साफ़।",send:"अपनी आवाज़ घर भेजिए।",language:"भाषा प्यार से बदल गई।",question:"आज घर के लिए सवाल।",today:"आज घर पर।",call:"परिवार को कॉल करने के लिए तैयार।",generic:"अन्वया आपके साथ है।"},
+ta:{home:"வீடு கேட்டுக்கொண்டிருக்கிறது.",family:"இது உங்கள் குடும்பம்.",memories:"இவை உங்கள் நினைவுகள்.",elder:"பெரியவர்களுக்கு, பெரிதாகவும் தெளிவாகவும்.",send:"உங்கள் குரலை வீட்டிற்கு அனுப்புங்கள்.",language:"மொழி அன்புடன் மாறியது.",question:"இன்று வீட்டிற்கான கேள்வி.",today:"இன்று வீட்டில்.",call:"குடும்பத்தை அழைக்கத் தயார்.",generic:"அன்வயா உங்களுடன் இருக்கிறது."},
+kn:{home:"ಮನೆ ಕೇಳುತ್ತಿದೆ.",family:"ಇದು ನಿಮ್ಮ ಕುಟುಂಬ.",memories:"ಇವು ನಿಮ್ಮ ನೆನಪುಗಳು.",elder:"ಹಿರಿಯರಿಗಾಗಿ, ದೊಡ್ಡದಾಗಿ ಸ್ಪಷ್ಟವಾಗಿ.",send:"ನಿಮ್ಮ ಧ್ವನಿಯನ್ನು ಮನೆಗೆ ಕಳುಹಿಸಿ.",language:"ಭಾಷೆ ಪ್ರೀತಿಯಿಂದ ಬದಲಾಯಿತು.",question:"ಇಂದು ಮನೆಗಾಗಿ ಪ್ರಶ್ನೆ.",today:"ಇಂದು ಮನೆಯಲ್ಲಿ.",call:"ಕುಟುಂಬಕ್ಕೆ ಕರೆ ಮಾಡಲು ಸಿದ್ಧ.",generic:"ಅನ್ವಯಾ ನಿಮ್ಮೊಂದಿಗೆ ಇದೆ."},
+ml:{home:"വീട് കേൾക്കുന്നു.",family:"ഇത് നിങ്ങളുടെ കുടുംബമാണ്.",memories:"ഇവ നിങ്ങളുടെ ഓർമ്മകളാണ്.",elder:"മുതിർന്നവർക്ക്, വലുതും വ്യക്തവുമായി.",send:"നിങ്ങളുടെ ശബ്ദം വീട്ടിലേക്ക് അയയ്ക്കൂ.",language:"ഭാഷ സ്നേഹത്തോടെ മാറി.",question:"ഇന്ന് വീടിനുള്ള ചോദ്യം.",today:"ഇന്ന് വീട്ടിൽ.",call:"കുടുംബത്തെ വിളിക്കാൻ തയ്യാറാണ്.",generic:"അൻവയ നിങ്ങളോടൊപ്പമുണ്ട്."},
+bn:{home:"বাড়ি শুনছে।",family:"এটি আপনার পরিবার।",memories:"এগুলো আপনার স্মৃতি।",elder:"বড়দের জন্য, বড় ও স্পষ্ট।",send:"আপনার কণ্ঠ বাড়িতে পাঠান।",language:"ভাষা ভালোবাসায় বদলে গেছে।",question:"আজ বাড়ির জন্য প্রশ্ন।",today:"আজ বাড়িতে।",call:"পরিবারকে কল করতে প্রস্তুত।",generic:"অন্বয়া আপনার সঙ্গে আছে।"},
+mr:{home:"घर ऐकत आहे.",family:"हे तुमचे कुटुंब आहे.",memories:"या तुमच्या आठवणी आहेत.",elder:"ज्येष्ठांसाठी, मोठे आणि स्पष्ट.",send:"तुमचा आवाज घरी पाठवा.",language:"भाषा प्रेमाने बदलली.",question:"आज घरासाठी प्रश्न.",today:"आज घरी.",call:"कुटुंबाला कॉल करायला तयार.",generic:"अन्वया तुमच्यासोबत आहे."},
+gu:{home:"ઘર સાંભળી રહ્યું છે.",family:"આ તમારો પરિવાર છે.",memories:"આ તમારી યાદો છે.",elder:"વડીલો માટે, મોટું અને સ્પષ્ટ.",send:"તમારો અવાજ ઘરે મોકલો.",language:"ભાષા પ્રેમથી બદલાઈ.",question:"આજે ઘર માટે પ્રશ્ન.",today:"આજે ઘરે.",call:"પરિવારને કૉલ કરવા તૈયાર.",generic:"અન્વયા તમારી સાથે છે."},
+pa:{home:"ਘਰ ਸੁਣ ਰਿਹਾ ਹੈ।",family:"ਇਹ ਤੁਹਾਡਾ ਪਰਿਵਾਰ ਹੈ।",memories:"ਇਹ ਤੁਹਾਡੀਆਂ ਯਾਦਾਂ ਹਨ।",elder:"ਬਜ਼ੁਰਗਾਂ ਲਈ, ਵੱਡਾ ਅਤੇ ਸਾਫ਼।",send:"ਆਪਣੀ ਆਵਾਜ਼ ਘਰ ਭੇਜੋ।",language:"ਭਾਸ਼ਾ ਪਿਆਰ ਨਾਲ ਬਦਲ ਗਈ।",question:"ਅੱਜ ਘਰ ਲਈ ਸਵਾਲ।",today:"ਅੱਜ ਘਰ ਵਿੱਚ।",call:"ਪਰਿਵਾਰ ਨੂੰ ਕਾਲ ਕਰਨ ਲਈ ਤਿਆਰ।",generic:"ਅਨਵਯਾ ਤੁਹਾਡੇ ਨਾਲ ਹੈ।"},
+or:{home:"ଘର ଶୁଣୁଛି।",family:"ଏହା ଆପଣଙ୍କ ପରିବାର।",memories:"ଏଗୁଡ଼ିକ ଆପଣଙ୍କ ସ୍ମୃତି।",elder:"ବୟସ୍କଙ୍କ ପାଇଁ, ବଡ଼ ଏବଂ ସ୍ପଷ୍ଟ।",send:"ଆପଣଙ୍କ ସ୍ୱର ଘରକୁ ପଠାନ୍ତୁ।",language:"ଭାଷା ପ୍ରେମରେ ବଦଲିଲା।",question:"ଆଜି ଘର ପାଇଁ ପ୍ରଶ୍ନ।",today:"ଆଜି ଘରେ।",call:"ପରିବାରକୁ କଲ୍ କରିବାକୁ ପ୍ରସ୍ତୁତ।",generic:"ଅନ୍ୱୟା ଆପଣଙ୍କ ସହିତ ଅଛି।"},
+ur:{home:"گھر سن رہا ہے۔",family:"یہ آپ کا خاندان ہے۔",memories:"یہ آپ کی یادیں ہیں۔",elder:"بزرگوں کے لیے، بڑا اور واضح۔",send:"اپنی آواز گھر بھیجیں۔",language:"زبان محبت سے بدل گئی۔",question:"آج گھر کے لیے سوال۔",today:"آج گھر پر۔",call:"خاندان کو کال کرنے کے لیے تیار۔",generic:"انوایا آپ کے ساتھ ہے۔"}};
+function $(s){return document.querySelector(s)}
+function savedKey(){try{return localStorage.getItem(KEY)||""}catch(e){return""}}
+function enabled(){try{return localStorage.getItem(TOGGLE)!=="0"}catch(e){return true}}
+function lang(){try{var m=window.appLangMeta();if(m&&m.code)return m}catch(e){}
+ var k=window.__appLang||"en";return{k:k,code:k==="en"?"en-IN":k+"-IN",name:k}}
+function phrase(cat){var p=PHRASES[lang().k]||PHRASES.en;return p[cat]||p.generic}
+var currentAudio=null,lastAt=0,lastText="";
+function stopVoice(){try{if("speechSynthesis" in window)speechSynthesis.cancel()}catch(e){}
+ if(currentAudio){try{currentAudio.pause();currentAudio.currentTime=0}catch(e){}currentAudio=null}}
+function demoSpeak(text,code){if(!("speechSynthesis" in window))return false;
+ try{var u=new SpeechSynthesisUtterance(text);u.lang=code;u.rate=document.body.classList.contains("elder")?0.85:0.94;
+ var vs=speechSynthesis.getVoices?speechSynthesis.getVoices():[];
+ var v=vs.filter(function(x){return x.lang&&x.lang.toLowerCase()===code.toLowerCase()})[0]||
+       vs.filter(function(x){return x.lang&&x.lang.toLowerCase().indexOf(code.slice(0,2))===0})[0];
+ if(v)u.voice=v;speechSynthesis.speak(u);return true}catch(e){return false}}
+function setStatus(msg){var el=$("#vaStatus");if(el)el.textContent=msg}
+function speak(cat){
+ if(!enabled())return Promise.resolve(false);
+ var text=typeof cat==="string"&&PHRASES.en[cat]?phrase(cat):String(cat||"");
+ if(!text)return Promise.resolve(false);
+ var now=Date.now();if(text===lastText&&now-lastAt<900)return Promise.resolve(false);
+ lastAt=now;lastText=text;stopVoice();
+ var code=lang().code;
+ if(savedKey()&&window.AnvayaSarvam&&code!=="ur-IN"){
+   setStatus("Live · Bulbul voice");
+   return window.AnvayaSarvam.speak(text,code).then(function(blob){
+     currentAudio=new Audio(URL.createObjectURL(blob));
+     return currentAudio.play().then(function(){return true});
+   }).catch(function(){setStatus("Demo voice · live Bulbul was not reachable");
+     return demoSpeak(text,code)});
+ }
+ setStatus("Demo voice · add your Sarvam key in ⚙ API Settings for live Bulbul");
+ return Promise.resolve(demoSpeak(text,code));
+}
+var EXCLUDE_IDS={anvayaApiBtn:1,anvayaApiSave:1,anvayaApiRemove:1,anvayaApiClose:1,
+vaSaveKey:1,vaClearKey:1,vaSavePhone:1,vaAgentCall:1,vaTalk:1,vaStop:1,vaAsk:1,
+themeToggle:1,skipOpen:1,modalClose:1,modalPrev:1,modalNext:1,letterDismiss:1,
+privacyBtn:1,toTop:1,elderBackBtn:1};
+var AUDIO_RE=/(play|hear|listen|record|preview)/i;
+function route(el){
+ if(!el||el.disabled)return null;
+ if(el.id&&EXCLUDE_IDS[el.id])return null;
+ if(el.closest&&el.closest("#anvayaApiPanel"))return null;
+ if(el.classList&&el.classList.contains("va-grid-btn"))return null;
+ var id=el.id||"",label=((el.getAttribute&&el.getAttribute("aria-label"))||el.textContent||"").replace(/\s+/g," ").trim();
+ var hay=(id+" "+label+" "+(el.className||"")).toLowerCase();
+ if(AUDIO_RE.test(id)||/record|hear how|listen|play/.test(hay))return null;
+ if(/close|remove|delete|dismiss|settings|api key|save key|theme/.test(hay))return null;
+ if(id==="anvayaHomeBtn")return "home";
+ if(el.hasAttribute&&el.hasAttribute("data-app-lang"))return "language";
+ if(el.hasAttribute&&el.hasAttribute("data-lang-chip"))return "language";
+ if(el.hasAttribute&&el.hasAttribute("data-memory"))return "memories";
+ if(el.hasAttribute&&el.hasAttribute("data-call"))return "call";
+ if(el.hasAttribute&&el.hasAttribute("data-send-to"))return "send";
+ if(/elder|amma'?s screen/.test(hay))return "elder";
+ if(/memor|gallery|photo|storybook|time capsule/.test(hay))return "memories";
+ if(/family|circle|amma|nanna|thatha|ammamma|people/.test(hay))return "family";
+ if(/send|voice message|whatsapp|letter/.test(hay))return "send";
+ if(/question/.test(hay))return "question";
+ if(/today|heartbeat|digest|home/.test(hay))return "today";
+ if(/call|phone/.test(hay))return "call";
+ if(/language|english|telugu|hindi|tamil|kannada|malayalam|bengali|marathi|gujarati|punjabi|odia|urdu/.test(hay))return "language";
+ if(el.closest&&el.closest("nav,header"))return "generic";
+ if(/^(button|a)$/i.test(el.tagName)&&(el.className||"").match(/btn|button|chip|card|filter|prompt|spec/))return "generic";
+ return null;
+}
+document.addEventListener("click",function(e){
+ var el=e.target&&e.target.closest?e.target.closest("button,a"):null;
+ var cat=route(el);if(cat)speak(cat);
+},false);
+/* Polished home panel: quick grid + close + voice toggle + key note */
+var panel=$("#anvayaPanel"),homeBtn=$("#anvayaHomeBtn"),reply=$("#vaReply");
+function refreshKeyStatus(){
+ var live=!!savedKey();
+ setStatus(live?"● Live · Sarvam connected on this device":"○ Demo mode · add your Sarvam key for live voice");
+ var api=$("#anvayaApiStatus");
+ if(api)api.textContent=live?"● Live connected · key saved on this device only":"○ Demo mode · no API key saved yet";
+ var btn=$("#anvayaApiBtn");if(btn)btn.classList.toggle("live",live);
+ var page=$("#apiStatus");
+ if(page)page.textContent=live?"Live connected · Powered by Sarvam AI":"Demo mode · sample memories · Powered by Sarvam AI";
+}
+if(panel&&reply&&!$("#vaGrid")){
+ var head=document.createElement("div");head.className="va-head";
+ var h2=panel.querySelector("h2");
+ if(h2){panel.insertBefore(head,h2);head.appendChild(h2);
+  var close=document.createElement("button");close.type="button";close.id="vaClose";
+  close.className="va-close";close.textContent="Close";close.setAttribute("aria-label","Close Anvaya voice assistant");
+  close.addEventListener("click",function(){panel.hidden=true;
+   if(homeBtn){homeBtn.setAttribute("aria-expanded","false");homeBtn.focus()}});
+  head.appendChild(close);}
+ var grid=document.createElement("div");grid.id="vaGrid";grid.className="va-grid";
+ grid.setAttribute("role","group");grid.setAttribute("aria-label","Anvaya quick actions");
+ var items=[
+  ["call-amma","📞 Call Amma","Call Amma","call"],
+  ["call-nanna","📞 Call Nanna","Call Nanna","call"],
+  ["question","❓ Today's question","Today's question",null],
+  ["send","🎙 Send voice","Send a voice to Amma","send"],
+  ["memories","🖼 Memories","Open memories","memories"],
+  ["elder","👵 Elder Mode","Open elder mode",null],
+  ["family","👨‍👩‍👧 Family","Open family","family"],
+  ["today","🏠 Today at home","What is today at home?",null]];
+ items.forEach(function(it){
+  var b=document.createElement("button");b.type="button";
+  b.className="va-grid-btn";b.dataset.vaIntent=it[0];b.textContent=it[1];
+  b.setAttribute("aria-label",it[1].replace(/^\S+\s/,""));
+  b.addEventListener("click",function(){
+   if(it[3])speak(it[3]);
+   var input=$("#vaText"),ask=$("#vaAsk");
+   if(input&&ask){input.value=it[2];ask.click();}
+  });grid.appendChild(b);});
+ var apiB=document.createElement("button");apiB.type="button";
+ apiB.className="va-grid-btn va-grid-wide va-quiet";apiB.dataset.vaIntent="api-settings";
+ apiB.textContent="⚙ API Settings · your key on this device";
+ apiB.setAttribute("aria-label","Open API Settings");
+ apiB.addEventListener("click",function(){var b=$("#anvayaApiBtn");if(b)b.click();});
+ grid.appendChild(apiB);
+ reply.parentNode.insertBefore(grid,reply.nextSibling);
+ var toggle=document.createElement("label");toggle.className="va-voice-toggle";
+ toggle.innerHTML='<input type="checkbox" id="vaVoiceFeedback"><span><b>Button voice feedback</b><br>Buttons speak in your language. Live with your key, demo voice without.</span>';
+ grid.parentNode.insertBefore(toggle,grid.nextSibling);
+ var box=toggle.querySelector("input");box.checked=enabled();
+ box.addEventListener("change",function(){
+  try{localStorage.setItem(TOGGLE,box.checked?"1":"0")}catch(e){}
+  if(!box.checked)stopVoice();else speak("home");
+ });
+ var note=document.createElement("p");note.className="va-key-note";
+ note.textContent="🔒 Your key stays on this device/browser only — each person uses their own key, sent only to api.sarvam.ai.";
+ toggle.parentNode.insertBefore(note,toggle.nextSibling);
+}
+var apiPanel=$("#anvayaApiPanel");
+if(apiPanel&&!apiPanel.querySelector(".va-key-note")){
+ var n2=document.createElement("p");n2.className="va-key-note";
+ n2.textContent="🔒 Your key stays on this device/browser only — each person uses their own key, sent only to api.sarvam.ai.";
+ var st=$("#anvayaApiStatus");if(st&&st.nextSibling)apiPanel.insertBefore(n2,st.nextSibling);
+}
+["vaSaveKey","vaClearKey","anvayaApiSave","anvayaApiRemove"].forEach(function(id){
+ var el=document.getElementById(id);
+ if(el)el.addEventListener("click",function(){setTimeout(refreshKeyStatus,0)});
+});
+if(homeBtn)homeBtn.addEventListener("click",function(){
+ setTimeout(function(){if(panel&&!panel.hidden){refreshKeyStatus();
+  var first=$("#vaGrid button");if(first)first.focus({preventScroll:true});}},0);
+});
+document.addEventListener("keydown",function(e){
+ if(e.key==="Escape"&&panel&&!panel.hidden){panel.hidden=true;
+  if(homeBtn){homeBtn.setAttribute("aria-expanded","false");homeBtn.focus()}}
+});
+refreshKeyStatus();
+window.AnvayaButtonVoice={route:route,speak:speak,stop:stopVoice,enabled:enabled,refreshKeyStatus:refreshKeyStatus};
+})();
+</script>
+
+<!-- ===== Button press animations (original CSS/JS, feel only) ===== -->
+<style>
+button,.va-linkbtn,a.btn{
+ transition:transform .18s cubic-bezier(.34,1.56,.64,1),box-shadow .22s ease,filter .18s ease,background-color .18s ease;
+ -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:not(.bg-card):not(.frame){position:relative;overflow:hidden}
+@media(hover:hover) and (pointer:fine){
+ button:hover,.va-linkbtn:hover{transform:translateY(-2px);filter:brightness(1.05)}
+ button:active,.va-linkbtn:active{transform:translateY(1px) scale(.96);filter:brightness(.98)}}
+@media(hover:none){
+ button:active,.va-linkbtn:active{transform:scale(.955);filter:brightness(1.06)}}
+button.anvaya-pressed,.va-linkbtn.anvaya-pressed{animation:anvayaPress .34s cubic-bezier(.34,1.56,.64,1)}
+@keyframes anvayaPress{0%{transform:scale(1)}35%{transform:scale(.94)}70%{transform:scale(1.025)}100%{transform:scale(1)}}
+.anvaya-ripple{position:absolute;border-radius:50%;pointer-events:none;z-index:1;
+ background:radial-gradient(circle,rgba(255,247,232,.85) 0%,rgba(232,163,61,.45) 45%,rgba(232,163,61,0) 70%);
+ transform:translate(-50%,-50%) scale(0);animation:anvayaRipple .55s ease-out forwards}
+@keyframes anvayaRipple{to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+#anvayaHomeBtn{transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease}
+#anvayaHomeBtn:hover{transform:translateY(-3px) scale(1.04);box-shadow:0 18px 40px rgba(60,25,10,.5),0 0 0 6px rgba(232,163,61,.22)}
+#anvayaHomeBtn:active{transform:scale(.92)}
+#anvayaPanel .va-grid button{box-shadow:0 8px 20px rgba(124,45,30,.22)}
+#anvayaPanel .va-grid button:hover{box-shadow:0 13px 28px rgba(124,45,30,.3),0 0 0 3px rgba(232,163,61,.25)}
+#anvayaPanel .va-grid button:active{box-shadow:0 4px 12px rgba(124,45,30,.3),0 0 0 4px rgba(232,163,61,.4)}
+.lang-chip,.chip,.gallery-filter,.gallery-card,.frame,.bg-card{
+ transition:transform .22s cubic-bezier(.34,1.4,.64,1),box-shadow .25s ease,filter .2s ease}
+@media(hover:hover) and (pointer:fine){
+ .lang-chip:hover,.chip:hover,.gallery-filter:hover{transform:translateY(-2px) scale(1.03)}
+ .gallery-card:hover,.frame:hover{transform:translateY(-4px) rotate(-.4deg) scale(1.015);filter:brightness(1.04)}}
+.lang-chip:active,.chip:active,.gallery-filter:active{transform:scale(.94)}
+.gallery-card:active,.frame:active{transform:scale(.975)}
+.lang-chip[aria-pressed="true"],.chip.sel,.gallery-filter.active{
+ box-shadow:0 0 0 3px rgba(232,163,61,.55),0 10px 24px rgba(124,45,30,.28)}
+body.elder button:active,body.elder .va-linkbtn:active{transform:scale(.985)}
+body.elder button.anvaya-pressed{animation-duration:.45s}
+@media(prefers-reduced-motion:reduce){
+ button,.va-linkbtn,a.btn,.lang-chip,.chip,.gallery-filter,.gallery-card,.frame,.bg-card,#anvayaHomeBtn{
+  transition:none!important;animation:none!important}
+ button:hover,button:active,.gallery-card:hover,.frame:hover{transform:none!important}
+ .anvaya-ripple{display:none!important}}
+</style>
+<script>
+(function(){
+"use strict";
+var reduce=false;
+try{reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}
+document.addEventListener("pointerdown",function(e){
+ var el=e.target&&e.target.closest?e.target.closest("button,.va-linkbtn"):null;
+ if(!el||el.disabled)return;
+ el.classList.remove("anvaya-pressed");void el.offsetWidth;el.classList.add("anvaya-pressed");
+ setTimeout(function(){el.classList.remove("anvaya-pressed")},380);
+ if(reduce||el.classList.contains("bg-card")||el.classList.contains("frame"))return;
+ var r=el.getBoundingClientRect();if(!r.width||!r.height)return;
+ var d=Math.max(r.width,r.height)*2.1;
+ var s=document.createElement("span");s.className="anvaya-ripple";s.setAttribute("aria-hidden","true");
+ s.style.width=s.style.height=d+"px";
+ s.style.left=((e.clientX||r.left+r.width/2)-r.left)+"px";
+ s.style.top=((e.clientY||r.top+r.height/2)-r.top)+"px";
+ el.appendChild(s);setTimeout(function(){s.remove()},600);
+},true);
+window.AnvayaButtonAnim={reducedMotion:reduce};
+})();
+</script>
+
 </body>
 </html>
