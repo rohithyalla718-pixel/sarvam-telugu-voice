@@ -59,6 +59,11 @@ input:focus,select:focus,textarea:focus,.btn:focus-visible,a:focus-visible{outli
 footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
 @media(max-width:760px){.hero{grid-template-columns:1fr}h1{font-size:1.7rem}.row{flex-direction:column}}
 
+.history-panel{margin-top:1rem}.week-summary{font-size:1.05rem;font-weight:600;margin:.2rem 0 .8rem}
+.history-list{list-style:none;margin:0;padding:0}.history-list li{display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0;border-top:1px solid #fed7aa}
+.history-list time{color:#7c4a2d;white-space:nowrap}
+.arch{margin-top:2.2rem}.arch img{width:100%;height:auto;border-radius:16px;box-shadow:0 2px 12px rgba(124,45,18,.12);background:#fff}
+
 </style>
 </head>
 <body>
@@ -76,7 +81,7 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
     <div class="hero-copy">
       <p class="eyebrow">Sarvam Year-End Hackathon · Call Family More · Team Anvaya</p>
       <h1 id="heroTitle">Don't forget family. Call on time.</h1>
-      <p>Anvaya Family AI remembers who you meant to call, nudges you when someone is due, and helps you start the conversation in their language. Simple core, with 7 useful Sarvam products as optional tools.</p>
+      <p>Anvaya Family AI remembers who you meant to call, nudges you when someone is due, and helps you start the conversation in their language. Simple elder-first core, with 7 Sarvam products as optional tools: Sarvam 105B, Saaras, Bulbul, Mayura, Dictate, Document AI and Voice Agents.</p>
       <div class="hero-actions">
         <button id="heroAdd" class="btn btn-primary" type="button">+ Add family member</button>
         <a class="btn btn-soft" href="#ai-studio">Try the AI tools</a>
@@ -101,6 +106,20 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
       </div></div>
     <div id="memberGrid" class="member-grid"></div>
     <p id="emptyState" class="empty" hidden>No family members yet. Add your first loved one to begin.</p>
+  </section>
+
+
+  <section id="history" aria-labelledby="historyTitle">
+    <div class="section-head"><h2 id="historyTitle">🏠 This week at home</h2>
+      <div class="section-tools">
+        <button id="copyWeek" class="btn btn-soft" type="button">Copy weekly summary</button>
+        <button id="clearHistory" class="btn btn-ghost" type="button">Clear history</button>
+      </div></div>
+    <div class="panel history-panel">
+      <p id="weekSummary" class="week-summary" aria-live="polite"></p>
+      <ul id="historyList" class="history-list"></ul>
+      <p class="hint">Calls, WhatsApp taps and voice notes are logged only in this browser — your family's story stays with you.</p>
+    </div>
   </section>
 
   <section id="ai-studio" aria-labelledby="aiTitle">
@@ -186,6 +205,7 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
         </div>
         <div id="agentOut" class="output" aria-live="polite"></div></article>
 
+
     </div>
   </section>
 
@@ -196,6 +216,12 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
       <div><strong>3 · Start</strong><p>Sarvam 105B drafts a warm opener in their language.</p></div>
       <div><strong>4 · Talk</strong><p>One tap to call or WhatsApp. Voice becomes text, text becomes voice.</p></div>
     </div></section>
+
+  <section class="arch" aria-labelledby="archTitle">
+    <h2 id="archTitle">Elder-first, consent-first — by design</h2>
+    <p class="hint">One Play · one Reply for elders, consent checked on every route, and a memory engine that turns voice notes into a family storybook. Telugu · Hindi · English · Tamil · Kannada and 5 more Indian languages.</p>
+    <img src="assets/architecture.png" alt="Anvaya technical architecture: clients and frontend talk to a FastAPI core, which calls Sarvam AI products, stores family data in Supabase, and runs a memory engine — consent, privacy and elder-first design as the foundation" loading="lazy">
+  </section>
 </main>
 <footer>
   <p>Anvaya Family AI · Rohith Yalla · Team Anvaya · Sarvam Year-End Hackathon — Call Family More.</p>
@@ -322,6 +348,55 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
     var week = (callLog || []).filter(function (c) { return new Date(c.at).getTime() >= weekAgo; }).length;
     return { streak: streak, callsThisWeek: week };
   }
+  /* Day 2: call history + "This week at home" summary (local only).
+     Entries: {memberId, at, kind: call|whatsapp|voice-note, note?};
+     older entries without kind count as calls. */
+  function weeklySummary(callLog, members, today) {
+    today = today || new Date();
+    var weekAgo = dayStart(today).getTime() - 6 * 86400000;
+    var names = {};
+    (members || []).forEach(function (m) { names[m.id] = m.name; });
+    var week = (callLog || []).filter(function (c) {
+      return c && c.at && new Date(c.at).getTime() >= weekAgo; });
+    var counts = { call: 0, whatsapp: 0, "voice-note": 0 }, byMember = {}, days = {};
+    week.forEach(function (c) {
+      var kind = counts.hasOwnProperty(c.kind) ? c.kind : "call";
+      counts[kind]++;
+      days[dayStart(c.at).toISOString()] = true;
+      if (c.memberId) byMember[c.memberId] = (byMember[c.memberId] || 0) + 1;
+    });
+    var top = Object.keys(byMember).map(function (id) {
+      return { memberId: id, name: names[id] || "Family", count: byMember[id] };
+    }).sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name); });
+    var stats = streakAndWeek(callLog, today);
+    var due = sortByUrgency(members || [], today).filter(function (m) {
+      return dueStatus(m, today).status !== "ok"; });
+    var text = week.length
+      ? "This week at home: " + counts.call + " call(s), " + counts.whatsapp +
+        " WhatsApp message(s) and " + counts["voice-note"] + " voice note(s) across " +
+        Object.keys(days).length + " day(s)" +
+        (top.length ? ". Most connected: " + top[0].name + " (" + top[0].count + ")" : "") +
+        ". Streak: " + stats.streak + " day(s)." +
+        (due.length ? " Still due: " + due.map(function (m) { return m.name; }).join(", ") + "." : " Nobody is due — lovely.")
+      : "This week at home: no calls logged yet. One short call today starts the streak" +
+        (due.length ? " — " + due[0].name + " is waiting." : ".");
+    return { total: week.length, calls: counts.call, whatsapp: counts.whatsapp,
+      voiceNotes: counts["voice-note"], daysActive: Object.keys(days).length,
+      streak: stats.streak, byMember: top, dueNames: due.map(function (m) { return m.name; }),
+      text: text };
+  }
+  function historyEntries(callLog, members, limit) {
+    var names = {};
+    (members || []).forEach(function (m) { names[m.id] = m.name; });
+    return (callLog || []).slice()
+      .filter(function (c) { return c && c.at; })
+      .sort(function (a, b) { return new Date(b.at) - new Date(a.at); })
+      .slice(0, limit || 12)
+      .map(function (c) {
+        return { at: c.at, kind: c.kind || "call",
+          name: names[c.memberId] || c.name || "Family", note: c.note || "" };
+      });
+  }
   /* Voice Agents reminder/check-in call */
   function voiceAgentBlueprint(input) {
     input = input || {};
@@ -418,7 +493,8 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
     fallbackStarter: fallbackStarter, normalizePhone: normalizePhone, isValidPhone: isValidPhone,
     telLink: telLink, whatsappLink: whatsappLink, validateMember: validateMember,
     dueStatus: dueStatus, urgency: urgency, sortByUrgency: sortByUrgency,
-    streakAndWeek: streakAndWeek,
+    streakAndWeek: streakAndWeek, weeklySummary: weeklySummary,
+    historyEntries: historyEntries,
     voiceAgentBlueprint: voiceAgentBlueprint, validateVoiceAgentConfig: validateVoiceAgentConfig,
     voiceAgentPayload: voiceAgentPayload, extractDictateText: extractDictateText,
     extractDocumentText: extractDocumentText };
@@ -427,7 +503,7 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
 })(typeof window !== "undefined" ? window : globalThis);
 
 </script><script>
-/* Anvaya Family AI — exactly 7 useful Sarvam products, real endpoints.
+/* Anvaya Family AI — 7 Sarvam products, real endpoints.
    Sarvam 105B · Saaras · Bulbul · Mayura Translate · Dictate
    Document AI · Voice Agents
    Credits are used only when a key is saved AND a feature is clicked.
@@ -452,6 +528,7 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
       headers: Object.assign({ "Content-Type": "application/json" }, headers || {}),
       body: JSON.stringify(body) });
   }
+
   var Sarvam = {
     hasKey: hasKey,
     /* 1 · Sarvam 105B — personalised conversation starter / check-in */
@@ -514,7 +591,7 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
         headers: { "Content-Type": "application/json", "X-API-Key": key() },
         body: JSON.stringify(payload) });
     },
-    /* Document AI — scan a family letter/note into text */
+    /* 7 · Document AI — scan a family letter/note into text */
     parseDocument: async function (file, languageCode, onStatus) {
       var fd = new FormData();
       fd.append("file", file); fd.append("language", languageCode);
@@ -617,7 +694,7 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
         '<p class="hint">' + (m.lastCalledAt ? "Last called " + new Date(m.lastCalledAt).toLocaleDateString() : "Not called yet") + "</p>" +
         '<div class="row wrap">' +
         '<a class="btn btn-primary" href="' + L.telLink(m.phone) + '" data-call="' + m.id + '">📞 Call</a>' +
-        '<a class="btn btn-soft" target="_blank" rel="noopener" href="' + L.whatsappLink(m.phone, starter) + '">WhatsApp</a>' +
+        '<a class="btn btn-soft" target="_blank" rel="noopener" href="' + L.whatsappLink(m.phone, starter) + '" data-wa="' + m.id + '">WhatsApp</a>' +
         '<button class="btn btn-ghost" type="button" data-edit="' + m.id + '">Edit</button>' +
         '<button class="btn btn-ghost" type="button" data-delete="' + m.id + '">Delete</button>' +
         "</div></article>";
@@ -627,17 +704,38 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
     if (S.hasKey()) { pill.textContent = "Sarvam key saved"; pill.className = "pill pill-live"; }
     else { pill.textContent = "Demo mode"; pill.className = "pill pill-demo"; }
     syncAgentPhone();
+    renderHistory();
   }
   function persist() { save("anvayaFamily.members.v1", members); save("anvayaFamily.callLog.v1", callLog); render(); }
+  function logHistory(memberId, kind, note) {
+    callLog.push({ memberId: memberId || null, at: new Date().toISOString(),
+                   kind: kind || "call", note: note || "" });
+    if (callLog.length > 500) callLog = callLog.slice(-500);
+    persist();
+  }
   function markCalled(id) {
     var m = memberById(id); if (!m) return;
     m.lastCalledAt = new Date().toISOString();
-    callLog.push({ memberId: id, at: m.lastCalledAt });
+    callLog.push({ memberId: id, at: m.lastCalledAt, kind: "call" });
     persist(); toast("Marked " + m.name + " as called today ❤️");
   }
+  var KIND_LABEL = { call: "📞 Called", whatsapp: "💬 WhatsApp to", "voice-note": "🎙 Voice note" };
+  function renderHistory() {
+    var summary = L.weeklySummary(callLog, members);
+    $("weekSummary").textContent = summary.text;
+    var entries = L.historyEntries(callLog, members, 12);
+    $("historyList").innerHTML = entries.length ? entries.map(function (e) {
+      return "<li><span>" + (KIND_LABEL[e.kind] || "•") + " <strong>" + esc(e.name) + "</strong>" +
+        (e.note ? " · " + esc(e.note) : "") + "</span><time>" +
+        new Date(e.at).toLocaleString([], { day: "numeric", month: "short",
+          hour: "numeric", minute: "2-digit" }) + "</time></li>";
+    }).join("") : '<li><span>No history yet — tap Call on someone you love.</span></li>';
+  }
   $("memberGrid").addEventListener("click", function (e) {
-    var call = e.target.closest("[data-call]"), edit = e.target.closest("[data-edit]"), del = e.target.closest("[data-delete]");
+    var call = e.target.closest("[data-call]"), wa = e.target.closest("[data-wa]"),
+        edit = e.target.closest("[data-edit]"), del = e.target.closest("[data-delete]");
     if (call) markCalled(call.getAttribute("data-call"));
+    if (wa) logHistory(wa.getAttribute("data-wa"), "whatsapp");
     if (edit) openMember(memberById(edit.getAttribute("data-edit")));
     if (del) { var m = memberById(del.getAttribute("data-delete"));
       if (m && confirm("Delete " + m.name + "?")) { members = members.filter(function (x) { return x.id !== m.id; }); persist(); } }
@@ -690,6 +788,17 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
     if (e.key === "Escape") { $("memberModal").hidden = true; $("settingsModal").hidden = true; }
   });
 
+  function download(name, obj) {
+    var blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+  function sourceOut(id, r, text) {
+    $(id).innerHTML = '<span class="tag ' + (r.source === "sarvam" ? "tag-live" : "tag-demo") + '">' +
+      (r.source === "sarvam" ? "Sarvam AI · live" : "Demo fallback") + "</span><p>" + esc(text) +
+      (r.note ? " (" + esc(r.note) + ")" : "") + "</p>";
+  }
   function copyText(text) {
     if (!text) { toast("Nothing to copy yet"); return; }
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Copied"); });
@@ -762,6 +871,7 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
       catch (e) { lastTranscript = L.fallbackStarter({ name: "Amma" }, code);
         out("transcriptOut", lastTranscript + " (Saaras error: " + e.message + ")", false); }
     } else { lastTranscript = L.fallbackStarter({ name: "Amma" }, code); out("transcriptOut", lastTranscript, false); }
+    logHistory(null, "voice-note", "Saaras transcript");
   };
   $("dictateBtn").onclick = async function () {
     if (!audioBlob) return;
@@ -773,6 +883,7 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
       catch (e) { out("transcriptOut", "Dictate error: " + e.message, false); }
     } else { lastTranscript = L.fallbackStarter({ name: "Amma" }, code);
       out("transcriptOut", lastTranscript + " — cleaned, ready to send.", false); }
+    logHistory(null, "voice-note", "Dictate message");
   };
   $("copyTranscript").onclick = function () { copyText(lastTranscript); };
   $("speakTranscript").onclick = function () { speak(lastTranscript, $("voiceLang").value); };
@@ -847,6 +958,13 @@ footer{max-width:1150px;margin:0 auto;padding:1.2rem;color:#7c4a2d}
       out("agentOut", "Reminder call placed ✓ " + JSON.stringify(r).slice(0, 400), true);
       $("agentConfirm").checked = false; }
     catch (e) { out("agentOut", "Voice Agents error: " + e.message + ". No call was faked.", false); }
+  };
+
+
+  /* Day 2: weekly summary actions */
+  $("copyWeek").onclick = function () { copyText(L.weeklySummary(callLog, members).text); };
+  $("clearHistory").onclick = function () {
+    if (confirm("Clear call history on this device?")) { callLog = []; persist(); toast("History cleared"); }
   };
 
   /* Init language selects */
