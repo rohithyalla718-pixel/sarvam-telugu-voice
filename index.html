@@ -5388,5 +5388,82 @@ status(live()?"Live · Sarvam connected on this device":"Demo mode · sample mem
 })();
 </script>
 
+
+<!-- ===== Visible API Settings (yesterday-style: Settings key, direct Sarvam calls) ===== -->
+<style>
+#anvayaApiBtn{position:fixed;right:106px;bottom:calc(30px + env(safe-area-inset-bottom,0px));z-index:402;min-height:52px;padding:12px 18px;border-radius:999px;border:2px solid #fff7e8;background:#fffaf0;color:#7c2d1e;box-shadow:0 12px 30px rgba(60,25,10,.4);cursor:pointer;font:800 15px system-ui,sans-serif}
+#anvayaApiBtn .api-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#c98a2d;margin-right:7px}
+#anvayaApiBtn.live .api-dot{background:#3d8b4f}
+#anvayaApiPanel{position:fixed;right:14px;bottom:calc(106px + env(safe-area-inset-bottom,0px));z-index:403;width:min(400px,calc(100vw - 28px));max-height:min(80vh,740px);overflow:auto;background:#fffaf0;color:#3a2417;border:1px solid #e7cf9f;border-radius:22px;box-shadow:0 24px 60px rgba(60,25,10,.45);padding:20px;font-family:system-ui,sans-serif}
+#anvayaApiPanel[hidden]{display:none}
+#anvayaApiPanel h2{font-size:23px;margin:0 0 6px}
+#anvayaApiPanel p{font-size:14px;line-height:1.55;margin:7px 0}
+#anvayaApiStatus{font-weight:800;font-size:16px;color:#7c2d1e;background:#fdf0d5;border-radius:12px;padding:11px 13px}
+#anvayaApiPanel label{display:block;font-size:14px;font-weight:800;margin:14px 0 6px}
+#anvayaApiKey{width:100%;box-sizing:border-box;padding:14px;border:1px solid #d9bd8a;border-radius:12px;font-size:16px;background:#fff}
+#anvayaApiPanel .api-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+#anvayaApiPanel button{min-height:52px;padding:12px 17px;border-radius:999px;border:1px solid #b3542e;background:#b3542e;color:#fff;font-weight:800;font-size:15px;cursor:pointer}
+#anvayaApiPanel button.api-quiet{background:#fff;color:#7c2d1e}
+#anvayaApiPanel ul{margin:8px 0 4px;padding-left:20px;font-size:14px;line-height:1.65}
+#anvayaApiBtn:focus-visible,#anvayaApiPanel button:focus-visible,#anvayaApiKey:focus-visible{outline:3px solid #e8a33d;outline-offset:2px}
+@media(max-width:560px){#anvayaApiBtn{right:98px;bottom:calc(26px + env(safe-area-inset-bottom,0px));padding:11px 14px;font-size:14px}#anvayaApiPanel{right:10px}}
+</style>
+<button id="anvayaApiBtn" type="button" aria-label="Open API Settings" aria-expanded="false" aria-controls="anvayaApiPanel"><span class="api-dot" aria-hidden="true"></span>⚙ API Settings</button>
+<section id="anvayaApiPanel" hidden aria-label="Sarvam API Settings">
+<h2>⚙ API Settings</h2>
+<p id="anvayaApiStatus" aria-live="polite">Demo mode</p>
+<p>Paste your Sarvam API key to switch Anvaya live, like yesterday's site. The key is kept <b>only in this browser</b> (localStorage), sent only to <b>api.sarvam.ai</b>, and is never in the GitHub code. Never share it in chat.</p>
+<label for="anvayaApiKey">Sarvam API key</label>
+<input type="password" id="anvayaApiKey" placeholder="Paste key here" autocomplete="off">
+<div class="api-row"><button type="button" id="anvayaApiSave">Save key · go live</button><button type="button" id="anvayaApiRemove" class="api-quiet">Remove key</button><button type="button" id="anvayaApiClose" class="api-quiet">Close</button></div>
+<p><b>7 Sarvam products genuinely wired:</b></p>
+<ul>
+<li><b>Sarvam 105B</b> — assistant answers, today's question, memory extraction</li>
+<li><b>Saaras</b> — voice recording to text</li>
+<li><b>Bulbul</b> — hear messages and replies aloud</li>
+<li><b>Mayura</b> — translate between family languages</li>
+<li><b>Dictate</b> — clean spoken words into ready text</li>
+<li><b>Document AI</b> — scan a family letter or note</li>
+<li><b>Voice Agents</b> — reminder call, only with your explicit confirm</li>
+</ul>
+<p>Without a key, Anvaya stays in clearly labelled demo mode. Credits are used only when you save a key and tap a live feature.</p>
+</section>
+<script>
+(function(){
+"use strict";
+var KEY="anvayaFamily.sarvamApiKey.v1";
+var btn=document.getElementById("anvayaApiBtn"),panel=document.getElementById("anvayaApiPanel"),
+input=document.getElementById("anvayaApiKey"),status=document.getElementById("anvayaApiStatus");
+function saved(){try{return localStorage.getItem(KEY)||""}catch(e){return""}}
+function refresh(msg){
+ var live=!!saved();
+ btn.classList.toggle("live",live);
+ status.textContent=msg||(live?"● Live connected · Sarvam API key saved on this device":"○ Demo mode · no API key saved yet");
+ input.placeholder=live?"Key saved — paste a new key to replace it":"Paste key here";
+ var va=document.getElementById("vaStatus");
+ if(va)va.textContent=live?"Live · Sarvam connected on this device":"Demo mode · sample memories · Powered by Sarvam AI";
+ var ap=document.getElementById("apiStatus");
+ if(ap)ap.textContent=live?"Live connected · Powered by Sarvam AI":"Demo mode · sample memories · Powered by Sarvam AI";
+}
+function openPanel(){panel.hidden=false;btn.setAttribute("aria-expanded","true");refresh();input.focus();}
+function closePanel(){panel.hidden=true;btn.setAttribute("aria-expanded","false");btn.focus();}
+btn.addEventListener("click",function(){panel.hidden?openPanel():closePanel();});
+document.getElementById("anvayaApiClose").addEventListener("click",closePanel);
+document.getElementById("anvayaApiSave").addEventListener("click",function(){
+ var v=input.value.trim();
+ if(!v){refresh("Paste your Sarvam API key first, then tap Save.");input.focus();return;}
+ try{localStorage.setItem(KEY,v);}catch(e){refresh("This browser could not save the key.");return;}
+ input.value="";refresh("● Live connected · key saved on this device only. Tap 🏠 Anvaya and talk.");
+});
+document.getElementById("anvayaApiRemove").addEventListener("click",function(){
+ try{localStorage.removeItem(KEY);}catch(e){}
+ input.value="";refresh("○ Demo mode · key removed from this device");
+});
+input.addEventListener("keydown",function(e){if(e.key==="Enter")document.getElementById("anvayaApiSave").click();});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!panel.hidden)closePanel();});
+refresh();
+})();
+</script>
+
 </body>
 </html>
