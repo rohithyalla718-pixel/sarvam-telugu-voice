@@ -21,8 +21,9 @@ English, Kannada, Tamil, Malayalam, Bengali, Gujarati, Odia and Urdu.
 
 ### GitHub Pages (live link)
 
-The repository root (`index.html` + `images/`) is the GitHub Pages site.
-Open the Pages link and Anvaya runs in clearly labelled **Demo / Free
+Live: https://rohithyalla718-pixel.github.io/sarvam-telugu-voice/frontend/
+
+Open the live link and Anvaya runs in clearly labelled **Demo / Free
 Preview** mode: sample family, browser voice for Speak/Hear where the
 browser supports it, prepared translation previews, and the full story
 journey. No key is needed and nothing is faked as live AI.
@@ -127,3 +128,7 @@ Sarvam 105B, Saaras, Bulbul, Mayura / Sarvam Translate, Dictate, Document AI and
 
 Live: https://rohithyalla718-pixel.github.io/sarvam-telugu-voice/
 Repo: https://github.com/rohithyalla718-pixel/sarvam-telugu-voice
+
+## Day 5 — final
+
+Voice, text and translate are integrated inside family messages in 10 Indian languages: Saaras voice-to-text, Mayura translate, Bulbul send-as-voice (male/female), with the original voice always preserved. Anvi, the little light, guides you home.
