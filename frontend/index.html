@@ -2737,7 +2737,7 @@ button,a[href],summary,[role="button"],.gallery-card,.master-card,.fx-card,.hm-c
 }
 
 </style><!--/LAST:CSS-->
-<script>/* Rohith version: migrate old stored Sai names */try{[localStorage,sessionStorage].forEach(function(s){for(var i=0;i<s.length;i++){var k=s.key(i),v=s.getItem(k);if(v&&v.indexOf('Sai')>-1){s.setItem(k,v.replace(/Sai's/g,"Rohith's").replace(/\bSai\b/g,'Rohith'));}}});}catch(e){}</script></head>
+</head>
 <body>
 <script>/* Day 2.1 boot: saved app language + elder choice before first paint,
    so there is no flash of the wrong language or mode. */
@@ -15216,13 +15216,31 @@ panel.innerHTML="<h3>Real family messages</h3><p class='p0-status'></p>"+
 "<select class='p0-to' aria-label='Family member'></select>"+
 "<input class='p0-text' placeholder='Write a message…' aria-label='Message'>"+
 "<button class='p0-send-text'>Send text</button>"+
+"<label>🌐 Language <select class='p0-lang' aria-label='Message language'></select></label>"+
+"<label>Voice <select class='p0-voice' aria-label='Generated voice'><option value='female'>Female Voice</option><option value='male'>Male Voice</option></select></label>"+
+"<button class='p0-voice-to-text'>🎙 Voice to Text · Saaras</button>"+
+"<button class='p0-translate'>🌍 Translate · Mayura</button>"+
+"<button class='p0-send-as-voice'>🔊 Send as Voice · Bulbul</button>"+
 "<label><input type='checkbox' class='p0-consent'> This is my voice to share</label>"+
-"<button class='p0-record'>Record voice</button><button class='p0-send-voice' disabled>Send voice</button>"+
+"<button class='p0-record'>Record original voice</button><button class='p0-send-voice' disabled>Send original voice</button>"+
 "<button class='p0-refresh'>Refresh inbox</button><button class='p0-rotate'>Refresh session</button><button class='p0-logout-all'>Sign out everywhere</button><button class='p0-logout'>Sign out</button>"+
 "<div class='p0-inbox'></div></div>";
 var style=el("style");style.textContent=".p0-real{margin:16px;padding:18px;border-radius:20px}.p0-real input,.p0-real select,.p0-real button{min-height:48px;margin:4px;padding:8px 12px;border-radius:12px}.p0-msg{padding:10px;border-top:1px solid #0002}.p0-real button{cursor:pointer}";
 document.head.appendChild(style);
 function status(x){panel.querySelector(".p0-status").textContent=x;}
+var P0_LANGS=[['en-IN','English'],['te-IN','Telugu'],['hi-IN','Hindi'],['ta-IN','Tamil'],['kn-IN','Kannada'],['ml-IN','Malayalam'],['bn-IN','Bengali'],['gu-IN','Gujarati'],['or-IN','Odia'],['ur-IN','Urdu']];
+(function(){var sel=panel.querySelector(".p0-lang");
+ P0_LANGS.forEach(function(l){var o=el("option",null,l[1]);o.value=l[0];sel.appendChild(o);});
+ var saved="en-IN";try{saved=localStorage.getItem("anvaya-language")||document.documentElement.lang||saved;}catch(e){}
+ if(!P0_LANGS.some(function(l){return l[0]===saved;}))saved="en-IN";sel.value=saved;
+ sel.onchange=function(){try{localStorage.setItem("anvaya-language",sel.value);}catch(e){}
+  document.querySelectorAll(".cm-lang,.p0-lang").forEach(function(x){x.value=sel.value;});};
+ var vsel=panel.querySelector(".p0-voice");
+ try{vsel.value=localStorage.getItem("anvaya-speaking-voice")||"female";}catch(e){}
+ vsel.onchange=function(){try{localStorage.setItem("anvaya-speaking-voice",vsel.value);}catch(e){}};
+})();
+function p0Lang(){return panel.querySelector(".p0-lang").value;}
+function p0Voice(){return panel.querySelector(".p0-voice").value;}
 function mount(){var host=document.querySelector("[data-wsh-view='voice'],#voice,.voice-messages,main")||document.body;
  if(!panel.isConnected)host.appendChild(panel);}
 
@@ -15298,16 +15316,17 @@ function render(list){var box=panel.querySelector(".p0-inbox");box.innerHTML="";
   if(m.body)d.appendChild(el("p",null,m.body));
   if(m.transcript)d.appendChild(el("p",null,"Transcript: "+m.transcript));
   if(m.translation)d.appendChild(el("p",null,"Translation: "+m.translation));
+  if(m.ai_generated)d.appendChild(el("p",null,"🔊 AI-generated voice (Bulbul) — not the sender's original voice"));
   if(m.has_audio){var b=el("button",null,"▶ Play original voice");
    b.onclick=function(){call("/p0/messages/"+m.id+"/audio").then(function(bl){
      new Audio(URL.createObjectURL(bl)).play();}).catch(function(e){status(e.message);});};d.appendChild(b);
    var t=el("button",null,"Transcribe");t.onclick=function(){
      call("/p0/messages/"+m.id+"/transcribe",{method:"POST",json:{}}).then(refresh).catch(function(e){status(e.message);});};d.appendChild(t);}
   var tr=el("button",null,"Translate");tr.onclick=function(){
-    call("/p0/messages/"+m.id+"/translate",{method:"POST",json:{target_language_code:(me&&me.language_code)||"en-IN"}})
+    call("/p0/messages/"+m.id+"/translate",{method:"POST",json:{target_language_code:p0Lang()}})
     .then(refresh).catch(function(e){status(e.message);});};d.appendChild(tr);
-  var sp=el("button",null,"Hear translation");sp.onclick=function(){
-    call("/p0/messages/"+m.id+"/speak",{method:"POST",json:{}}).then(function(bl){
+  var sp=el("button",null,"🔊 Hear in my language");sp.onclick=function(){
+    call("/p0/messages/"+m.id+"/speak",{method:"POST",json:{language_code:p0Lang(),voice:p0Voice()}}).then(function(bl){
       new Audio(URL.createObjectURL(bl)).play();}).catch(function(e){status(e.message);});};d.appendChild(sp);
   box.appendChild(d);});}
 function authDone(j){token=j.token;localStorage.setItem("anvaya-p0-token",token);localStorage.setItem("anvaya-p0-origin",api);me=j.member;refresh();}
@@ -15326,9 +15345,35 @@ panel.querySelector(".p0-invite").onclick=function(){
 panel.querySelector(".p0-send-text").onclick=function(){
  var fd=new FormData();fd.append("recipient_id",panel.querySelector(".p0-to").value);
  fd.append("kind","text");fd.append("body",panel.querySelector(".p0-text").value);
- fd.append("language_code",(me&&me.language_code)||"en-IN");
+ fd.append("language_code",p0Lang());
  call("/p0/messages",{method:"POST",body:fd}).then(function(){status("Sent.");refresh();})
  .catch(function(e){status(e.message);});};
+panel.querySelector(".p0-voice-to-text").onclick=function(){
+ if(!blob){status("Record your voice first — then tap Voice to Text. Your original recording stays here.");return;}
+ if(!panel.querySelector(".p0-consent").checked){status("Please confirm this is your voice to share first.");return;}
+ var fd=new FormData();fd.append("audio",blob,"voice.webm");
+ fd.append("language_code",p0Lang());fd.append("consent_confirmed","true");
+ status("Saaras is turning your voice into text…");
+ call("/transcribe",{method:"POST",body:fd}).then(function(j){
+  if(j.transcript){panel.querySelector(".p0-text").value=j.transcript;
+   status("Voice to Text ready — check, then Send text, Translate, or Send as Voice. Original voice stays separate.");}
+ }).catch(function(e){status(e.message+" Your original voice is safe.");});};
+panel.querySelector(".p0-translate").onclick=function(){
+ var text=panel.querySelector(".p0-text").value.trim();
+ if(!text){status("Write or Voice-to-Text your message first, then Translate.");return;}
+ call("/translate",{method:"POST",json:{text:text,source_language_code:"auto",target_language_code:p0Lang()}})
+ .then(function(j){if(j.translated_text){panel.querySelector(".p0-text").value=j.translated_text;
+   status("Translated — check it, then Send text or Send as Voice.");}})
+ .catch(function(e){status(e.message+" Your words are unchanged.");});};
+panel.querySelector(".p0-send-as-voice").onclick=function(){
+ var text=panel.querySelector(".p0-text").value.trim();
+ if(!text){status("Type your message first — then Send as Voice.");return;}
+ if(p0Lang()==="ur-IN"){status("Bulbul has no Urdu voice yet — your text is safe. Send text or record original voice.");return;}
+ call("/master/text-to-voice",{method:"POST",json:{text:text,language:p0Lang(),voice:p0Voice(),
+  scope:"direct",recipient_id:panel.querySelector(".p0-to").value,
+  client_id:"p0-"+Date.now().toString(36)}}).then(function(){
+   panel.querySelector(".p0-text").value="";status("Voice message sent (AI-generated "+p0Voice()+" voice, labelled).");refresh();})
+ .catch(function(e){status(e.message+" Your text is still in the box.");});};
 panel.querySelector(".p0-record").onclick=function(){
  if(rec&&rec.state==="recording"){rec.stop();this.textContent="Record voice";return;}
  var btn=this;navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
@@ -15342,7 +15387,7 @@ panel.querySelector(".p0-record").onclick=function(){
 panel.querySelector(".p0-send-voice").onclick=function(){
  if(!blob)return;if(!panel.querySelector(".p0-consent").checked){status("Please confirm this is your voice to share.");return;}
  var fd=new FormData();fd.append("recipient_id",panel.querySelector(".p0-to").value);
- fd.append("kind","voice");fd.append("language_code",(me&&me.language_code)||"en-IN");
+ fd.append("kind","voice");fd.append("language_code",p0Lang());
  fd.append("consent_confirmed","true");fd.append("audio",blob,"voice.webm");
  call("/p0/messages",{method:"POST",body:fd}).then(function(){blob=null;status("Voice sent.");refresh();})
  .catch(function(e){status(e.message);});};
@@ -16448,11 +16493,17 @@ panel.innerHTML="<h3>💬 Family Circle &amp; replies</h3><p class='cm-status' a
 "<button type='button' class='cm-cancel-reply'>Cancel reply</button></div>"+
 "<div class='cm-composer'><input class='cm-text' placeholder='Write a reply or message…' aria-label='Message text'>"+
 "<button type='button' class='cm-send-text'>Send text</button>"+
+"<label>🌐 Language <select class='cm-lang' aria-label='Message language'></select></label>"+
+"<label>Voice <select class='cm-voice' aria-label='Generated voice'><option value='female'>Female Voice</option><option value='male'>Male Voice</option></select></label>"+
+"<button type='button' class='cm-voice-to-text'>🎙 Voice to Text · Saaras</button>"+
+"<button type='button' class='cm-translate'>🌍 Translate · Mayura</button>"+
+"<button type='button' class='cm-send-as-voice'>🔊 Send as Voice · Bulbul</button>"+
 "<label><input type='checkbox' class='cm-consent'> This is my voice to share</label>"+
-"<button type='button' class='cm-record'>🎙 Record voice</button>"+
+"<button type='button' class='cm-record'>🎙 Record original voice</button>"+
 "<audio class='cm-preview' controls hidden></audio>"+
-"<button type='button' class='cm-send-voice' disabled>Send voice</button>"+
-"<button type='button' class='cm-retry' hidden>Retry send</button></div>";
+"<button type='button' class='cm-send-voice' disabled>Send original voice</button>"+
+"<button type='button' class='cm-retry' hidden>Retry send</button>"+
+"<div class='cm-sarvam-note'>Voice to Text, Translate and Send as Voice work right here in your reply. Your recorded original voice stays separate and can still be sent as-is.</div></div>";
 var style=el("style");style.textContent=
 ".cm-panel{margin:16px;padding:18px;border-radius:20px}.cm-panel button,.cm-panel input,.cm-panel select{min-height:48px;margin:4px;padding:8px 12px;border-radius:12px;font-size:16px}"+
 ".cm-msg{padding:10px;border-top:1px solid #0002}.cm-quote{border-left:4px solid #c9973f;background:#00000008;padding:6px 10px;border-radius:8px;margin:6px 0;font-size:.92em}"+
@@ -16460,9 +16511,24 @@ var style=el("style");style.textContent=
 "body.evening .cm-msg.cm-arrival{background:linear-gradient(160deg,#3a2c1e,#2c2117);color:#f7ead2}"+
 ".cm-arrival-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:700;color:#8a6428;margin-bottom:8px}"+
 "@media(prefers-reduced-motion:reduce){.cm-msg.cm-arrival{transition:none}}"+
+".cm-composer{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.cm-composer .cm-text{flex:1 1 260px}.cm-sarvam-note{flex:1 1 100%;font-size:.9em;opacity:.82;padding:2px 6px}"+
 ".cm-replyctx{background:#fdf3df;border:1px solid #e5d3ae;padding:8px;border-radius:12px;margin:8px 0}.cm-unread{font-weight:700}";
 document.head.appendChild(style);
 function st(x){panel.querySelector(".cm-status").textContent=x;}
+var CM_LANGS=[['en-IN','English'],['te-IN','Telugu'],['hi-IN','Hindi'],['ta-IN','Tamil'],['kn-IN','Kannada'],['ml-IN','Malayalam'],['bn-IN','Bengali'],['gu-IN','Gujarati'],['or-IN','Odia'],['ur-IN','Urdu']];
+(function(){var sel=panel.querySelector(".cm-lang");
+ CM_LANGS.forEach(function(l){var o=el("option",null,l[1]);o.value=l[0];sel.appendChild(o);});
+ var saved="en-IN";try{saved=localStorage.getItem("anvaya-language")||document.documentElement.lang||saved;}catch(e){}
+ if(!CM_LANGS.some(function(l){return l[0]===saved;}))saved="en-IN";sel.value=saved;
+ sel.onchange=function(){try{localStorage.setItem("anvaya-language",sel.value);}catch(e){}
+  document.querySelectorAll(".cm-lang,.p0-lang").forEach(function(x){x.value=sel.value;});
+  st("Language: "+sel.selectedOptions[0].textContent+" — used for Voice to Text, Translate and Send as Voice here.");};
+ var vsel=panel.querySelector(".cm-voice");
+ try{vsel.value=localStorage.getItem("anvaya-speaking-voice")||"female";}catch(e){}
+ vsel.onchange=function(){try{localStorage.setItem("anvaya-speaking-voice",vsel.value);}catch(e){}};
+})();
+function cmLang(){return panel.querySelector(".cm-lang").value;}
+function cmVoice(){return panel.querySelector(".cm-voice").value;}
 function nameOf(id){var m=members.find(function(x){return x.id===id;});return m?m.name:"Family";}
 function playAudio(id){call("/p0/messages/"+id+"/audio").then(function(bl){
  new Audio(URL.createObjectURL(bl)).play();}).catch(function(e){st(e.message);});}
@@ -16480,8 +16546,9 @@ function setReply(m,mode){
  panel.querySelector(".cm-replyctx-text").textContent=
   "Replying with "+mode+" to "+nameOf(m.sender_id)+": "+
   (m.deleted?"(deleted message)":m.kind==="voice"?"🎙 voice message":"“"+(m.body||"")+"”");
+ panel.querySelector(".cm-composer").scrollIntoView({behavior:"smooth",block:"center"});
  if(mode==="text")panel.querySelector(".cm-text").focus();
- else st("Tap Record voice to reply with your voice.");}
+ else st("Record your original voice, or type and use Send as Voice — both are in this reply box.");}
 function clearReply(){replyTo=null;panel.querySelector(".cm-replyctx").hidden=true;}
 panel.querySelector(".cm-cancel-reply").onclick=clearReply;
 function render(list){
@@ -16503,7 +16570,7 @@ function render(list){
   if(m.reply_to)d.appendChild(quoteBox(m.reply_to_message));
   if(m.deleted)d.appendChild(el("p",null,"This message was deleted."));
   else if(m.kind==="voice"){
-   d.appendChild(el("p",null,"🎙 Voice message"+(m.duration_ms?" ("+Math.round(m.duration_ms/1000)+"s)":"")));
+   d.appendChild(el("p",null,(m.ai_generated?"🔊 AI-generated voice (Bulbul) — not the sender's original voice":"🎙 Original voice message")+(m.duration_ms?" ("+Math.round(m.duration_ms/1000)+"s)":"")));
    if(m.transcript)d.appendChild(el("p",null,"Transcript: "+m.transcript));
    if(m.translation)d.appendChild(el("p",null,"Translation: "+m.translation));
    var pb=el("button",null,"▶ Play voice");pb.type="button";
@@ -16511,9 +16578,22 @@ function render(list){
    var tb=el("button",null,"Transcribe");tb.type="button";
    tb.onclick=function(){call("/p0/messages/"+m.id+"/transcribe",{method:"POST",json:{}})
     .then(load).catch(function(e){st(e.message+" Original voice is safe.");});};d.appendChild(tb);
+   var trb=el("button",null,"🌍 Translate");trb.type="button";
+   trb.onclick=function(){call("/p0/messages/"+m.id+"/translate",{method:"POST",json:{target_language_code:cmLang()}})
+    .then(load).catch(function(e){st(e.message+" Original voice is safe — transcribe first if needed.");});};d.appendChild(trb);
+   var hb=el("button",null,"🔊 Hear in my language");hb.type="button";
+   hb.onclick=function(){call("/p0/messages/"+m.id+"/speak",{method:"POST",json:{language_code:cmLang(),voice:cmVoice()}})
+    .then(function(bl){new Audio(URL.createObjectURL(bl)).play();})
+    .catch(function(e){st(e.message+" Original voice is still here to play.");});};d.appendChild(hb);
   } else {
    d.appendChild(el("p",null,m.body||""));
    if(m.translation)d.appendChild(el("p",null,"Translation: "+m.translation));
+   var trb2=el("button",null,"🌍 Translate");trb2.type="button";
+   trb2.onclick=function(){call("/p0/messages/"+m.id+"/translate",{method:"POST",json:{target_language_code:cmLang()}})
+    .then(load).catch(function(e){st(e.message);});};d.appendChild(trb2);
+   var hb2=el("button",null,"🔊 Hear in my language");hb2.type="button";
+   hb2.onclick=function(){call("/p0/messages/"+m.id+"/speak",{method:"POST",json:{language_code:cmLang(),voice:cmVoice()}})
+    .then(function(bl){new Audio(URL.createObjectURL(bl)).play();}).catch(function(e){st(e.message);});};d.appendChild(hb2);
   }
   if(!m.deleted){
    var rt=el("button",null,"↩ Reply with Text");rt.type="button";
@@ -16572,7 +16652,7 @@ panel.querySelector(".cm-retry").onclick=function(){if(pendingFd)sendFd(pendingF
 function baseFd(kind){
  var fd=new FormData();fd.append("scope",scope);fd.append("kind",kind);
  fd.append("recipient_id",scope==="direct"?otherId:"");
- fd.append("language_code",(me&&me.language_code)||document.documentElement.lang||"en-IN");
+ fd.append("language_code",cmLang());
  if(replyTo)fd.append("reply_to",replyTo.id);
  lastClientId=clientId();fd.append("client_id",lastClientId);return fd;}
 panel.querySelector(".cm-send-text").onclick=function(){
@@ -16583,11 +16663,42 @@ panel.querySelector(".cm-send-text").onclick=function(){
  panel.querySelector(".cm-text").value="";st("Sending…");
  sendFd(fd).then(function(){st("Sent.");}).catch(function(){
   if(window.AnvayaQueue)window.AnvayaQueue.enqueue({client_id:cid,scope:scope,otherId:otherId,reply_to:rt,body:text,
-   language:(me&&me.language_code)||"en-IN",attempts:1,state:"pending",
+   language:cmLang(),attempts:1,state:"pending",
    next:Date.now()+2000});});};
+panel.querySelector(".cm-voice-to-text").onclick=function(){
+ if(!blob){st("Record your voice first — then tap Voice to Text. Your original recording stays here to send as-is.");panel.querySelector(".cm-record").focus();return;}
+ if(!panel.querySelector(".cm-consent").checked){st("Please confirm this is your voice to share first.");return;}
+ var fd=new FormData();fd.append("audio",blob,"voice.webm");
+ fd.append("language_code",cmLang());fd.append("consent_confirmed","true");
+ st("Saaras is turning your voice into text…");
+ call("/transcribe",{method:"POST",body:fd}).then(function(j){
+  if(j.transcript){panel.querySelector(".cm-text").value=j.transcript;
+   st("Voice to Text ready — check the words, then Send text, Translate, or Send as Voice. Original voice is still separate above.");}
+  else st("We could not hear words clearly. Your original voice is safe.");
+ }).catch(function(e){st(e.message+" Your original voice is safe.");});};
+panel.querySelector(".cm-translate").onclick=function(){
+ var text=panel.querySelector(".cm-text").value.trim();
+ if(!text){st("Write or Voice-to-Text your message first, then Translate.");return;}
+ st("Mayura is translating into "+panel.querySelector(".cm-lang").selectedOptions[0].textContent+"…");
+ call("/translate",{method:"POST",json:{text:text,source_language_code:"auto",target_language_code:cmLang()}})
+ .then(function(j){if(j.translated_text){panel.querySelector(".cm-text").value=j.translated_text;
+   st("Translated — check it, then Send text or Send as Voice.");}})
+ .catch(function(e){st(e.message+" Your words are unchanged.");});};
+panel.querySelector(".cm-send-as-voice").onclick=function(){
+ var text=panel.querySelector(".cm-text").value.trim();
+ if(!text){st("Type your message first — then Send as Voice.");return;}
+ if(scope==="direct"&&!otherId){st("Choose a family member first.");return;}
+ if(cmLang()==="ur-IN"){st("Bulbul has no Urdu voice yet — your text is safe here. Send text, or record your original voice.");return;}
+ st("Bulbul is preparing your "+cmVoice()+" voice message…");
+ call("/master/text-to-voice",{method:"POST",json:{text:text,language:cmLang(),voice:cmVoice(),
+  scope:scope,recipient_id:scope==="direct"?otherId:"",reply_to:replyTo?replyTo.id:null,
+  client_id:clientId()}}).then(function(){
+   panel.querySelector(".cm-text").value="";clearReply();load();
+   st("Voice message sent (AI-generated "+cmVoice()+" voice, labelled).");})
+ .catch(function(e){st(e.message+" Your text is still in the box — send as text if you like.");});};
 panel.querySelector(".cm-record").onclick=function(){
  var btn=this;
- if(rec&&rec.state==="recording"){rec.stop();btn.textContent="🎙 Record voice";return;}
+ if(rec&&rec.state==="recording"){rec.stop();btn.textContent="🎙 Record original voice";return;}
  if(!navigator.mediaDevices||!window.MediaRecorder){st("Recording is not supported in this browser.");return;}
  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
   chunks=[];rec=new MediaRecorder(stream);recStart=Date.now();
@@ -16598,7 +16709,7 @@ panel.querySelector(".cm-record").onclick=function(){
    var pv=panel.querySelector(".cm-preview");
    pv.src=URL.createObjectURL(blob);pv.hidden=false;
    panel.querySelector(".cm-send-voice").disabled=false;
-   st("Preview your voice above. Record again to replace it, or Send voice.");};
+   st("Preview your original voice. Send original voice as-is, or tap Voice to Text to turn it into words.");};
   rec.start();btn.textContent="⏹ Stop recording";st("Listening… tap Stop when you finish.");
  }).catch(function(){st("Microphone permission was not given. Nothing was recorded.");});};
 panel.querySelector(".cm-send-voice").onclick=function(){
@@ -16609,7 +16720,7 @@ panel.querySelector(".cm-send-voice").onclick=function(){
  fd.append("duration_ms",String(Math.max(0,Date.now()-recStart)));
  fd.append("audio",blob,"voice.webm");
  sendFd(fd).then(function(){blob=null;panel.querySelector(".cm-preview").hidden=true;
-  panel.querySelector(".cm-send-voice").disabled=true;st("Voice sent.");}).catch(function(){});};
+  panel.querySelector(".cm-send-voice").disabled=true;st("Original voice sent.");}).catch(function(){});};
 function mount(){var host=document.querySelector(".wsh-main")||document.querySelector("main")||document.body;
  if(!panel.isConnected)host.appendChild(panel);}
 /* Notification gateway: open the ACTUAL conversation, locate the exact
@@ -17839,9 +17950,6 @@ body.evening #masterPanel{background:rgba(44,33,23,.94);color:#F7F4EF}
 <label>Language <select id="muLang"></select></label>
 <label>Phone <input id="muPhone" placeholder="+91…" autocomplete="tel"></label>
 <button id="muSave">Save</button><button id="muPreview">▶ Preview voice</button></div>
-<h3>✉️ Type → Voice message</h3>
-<div class="row"><input id="muText" placeholder="Type a message…" size="32"><select id="muScope"><option value="circle">Family Circle</option><option value="direct">Direct (member ID)</option></select><input id="muRecipient" placeholder="Member ID (direct)"><button id="muSendVoice">Send as Voice</button></div>
-<p><small>AI-generated speech is labelled. If voice fails, your text stays here to send as text.</small></p>
 <h3>👨‍👩‍👧 Connect Family</h3>
 <div class="row"><button id="muConnect">Create invite link</button><span id="muInvite"></span></div>
 <h3>💛 Family Check-in</h3>
@@ -17876,7 +17984,6 @@ async function load(){try{var p=(await call('/master/voice-prefs')).preferences;
  }catch(e){st(e.message);}}
 document.getElementById('muSave').onclick=async function(){try{await call('/master/voice-prefs',{method:'PUT',body:JSON.stringify({speaking_voice:document.getElementById('muVoice').value,anvi_voice:document.getElementById('muAnvi').value,spoken_language:sel.value,ui_language:sel.value,phone:document.getElementById('muPhone').value})});localStorage.setItem('anvaya-language',sel.value);st('Voice & language saved for all your devices.');}catch(e){st(e.message);}};
 document.getElementById('muPreview').onclick=async function(){try{var j=await call('/master/voice-preview',{method:'POST',body:JSON.stringify({voice:document.getElementById('muVoice').value,language:sel.value})});new Audio('data:'+j.mime+';base64,'+j.audio_base64).play();}catch(e){st(e.message);}};
-document.getElementById('muSendVoice').onclick=async function(){try{await call('/master/text-to-voice',{method:'POST',body:JSON.stringify({text:document.getElementById('muText').value,language:sel.value,scope:document.getElementById('muScope').value,recipient_id:document.getElementById('muRecipient').value,client_id:'mu-'+Date.now()})});st('Voice message sent (AI-generated, labelled).');document.getElementById('muText').value='';}catch(e){st(e.message+' Your text is still in the box.');}};
 document.getElementById('muConnect').onclick=async function(){try{var j=await call('/master/connect',{method:'POST',body:JSON.stringify({base:location.origin+location.pathname})});
  document.getElementById('muInvite').innerHTML='Code <b>'+j.invite_code+'</b> · <a target="_blank" href="'+j.whatsapp_url+'">WhatsApp</a> · <a href="'+j.sms_url+'">SMS</a>';}catch(e){st(e.message);}};
 document.querySelectorAll('[data-check]').forEach(function(b){b.onclick=async function(){try{await call('/master/checkin',{method:'POST',body:JSON.stringify({status:b.dataset.check})});st('Checked in 💛');load();}catch(e){st(e.message);}};});
@@ -17929,203 +18036,9 @@ window.AnvayaPerf={version:1};
 </script>
 <!-- /PERF-OPT -->
 
-<!-- SARVAM-TOOLS: visible Sarvam options on main page, wired to existing backend endpoints -->
-<style>
-#sarvamTools{max-width:880px;margin:18px auto;padding:20px;border-radius:24px;background:rgba(247,244,239,.94);color:#1E1915;box-shadow:0 18px 50px rgba(92,58,33,.25)}
-body.evening #sarvamTools{background:rgba(44,33,23,.94);color:#F7F4EF}
-#sarvamTools h2{margin:0 0 6px}#sarvamTools h3{margin:0 0 4px;color:#B8925A}
-#sarvamTools .st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:14px}
-#sarvamTools .st-card{border:1px solid rgba(184,146,90,.45);border-radius:18px;padding:16px;background:rgba(255,255,255,.35)}
-body.evening #sarvamTools .st-card{background:rgba(255,255,255,.06)}
-#sarvamTools button{border:0;border-radius:999px;padding:9px 16px;background:#B8925A;color:#fff;cursor:pointer;margin:3px;font:inherit}
-#sarvamTools button:disabled{opacity:.55;cursor:wait}
-#sarvamTools input,#sarvamTools select,#sarvamTools textarea{padding:9px;border-radius:12px;border:1px solid #B8925A;margin:3px;max-width:100%;font:inherit;box-sizing:border-box}
-#sarvamTools textarea{width:100%;min-height:64px}
-#sarvamTools .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-#sarvamTools .st-out{min-height:22px;margin-top:8px;white-space:pre-wrap;word-break:break-word}
-#sarvamTools audio{width:100%;margin-top:8px}
-#sarvamTools .st-model{font-size:.85em;opacity:.8}
-#stStatus{min-height:20px;opacity:.85}
-@media(max-width:700px){#sarvamTools{margin:16px 0;padding:16px}#sarvamTools .st-grid{grid-template-columns:1fr}}
-</style>
-<section id="sarvamTools" aria-label="Sarvam AI tools">
-<h2>✨ Sarvam AI Tools</h2>
-<p>Try the Sarvam products inside Anvaya — voice, language and Anvi, in one place.</p>
-<div class="row"><label>🌐 Language <select id="stLang" aria-label="Language selection"></select></label></div>
-<div id="stStatus" role="status" aria-live="polite"></div>
-<div class="st-grid">
-<div class="st-card">
-<h3>🎙 Voice to Text</h3><div class="st-model">Powered by Saaras</div>
-<p>Speak, and your words appear as text.</p>
-<label>Spoken language <select id="stSttLang"></select></label>
-<label class="row"><input type="checkbox" id="stConsent"> I agree to transcribe my voice</label>
-<div class="row"><button id="stRecord">● Record</button><label>or upload <input type="file" id="stAudioFile" accept="audio/*"></label></div>
-<div class="st-out" id="stTranscript" aria-live="polite"></div>
-</div>
-<div class="st-card">
-<h3>🔊 Text to Voice</h3><div class="st-model">Powered by Bulbul</div>
-<p>Type words, hear them spoken aloud.</p>
-<textarea id="stTtsText" placeholder="Type something warm…">Namaste, welcome home.</textarea>
-<label>Voice language <select id="stTtsLang"></select></label>
-<div class="row"><button id="stSpeak">▶ Speak</button></div>
-<audio id="stAudio" controls hidden></audio>
-<div class="st-out" id="stTtsOut" aria-live="polite"></div>
-</div>
-<div class="st-card">
-<h3>🌍 Translate</h3><div class="st-model">Powered by Mayura</div>
-<p>Your words, in your family's language.</p>
-<textarea id="stTrText" placeholder="Type to translate…">Did you eat? We kept your favourite curry warm.</textarea>
-<div class="row"><label>From <select id="stTrFrom"></select></label><button id="stSwap" type="button" aria-label="Swap languages">⇄</button><label>To <select id="stTrTo"></select></label></div>
-<div class="row"><button id="stTranslate">Translate</button><button id="stTrSpeak">▶ Hear translation</button></div>
-<div class="st-out" id="stTrOut" aria-live="polite"></div>
-</div>
-<div class="st-card">
-<h3>🪔 Ask Anvi</h3><div class="st-model">Powered by Sarvam 105B</div>
-<p>Anvi replies in your selected language.</p>
-<textarea id="stAnviText" placeholder="Ask Anvi anything…">Hi Anvi</textarea>
-<label>Reply language <select id="stAnviLang"></select></label>
-<div class="row"><button id="stAsk">Ask Anvi</button><button id="stAnviSpeak">▶ Hear reply</button></div>
-<div class="st-out" id="stAnviOut" aria-live="polite"></div>
-</div>
-</div>
-</section>
-<script>/*SARVAM-TOOLS*/
-(function(){
-var api=(function(){try{var q=new URLSearchParams(location.search).get('api');
- if(q&&/^(https:\/\/sarvam-telugu-voice\.onrender\.com|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?)$/.test(q.replace(/\/+$/,'')))return q.replace(/\/+$/,'');
- if(location.hostname.endsWith('github.io'))return 'https://sarvam-telugu-voice.onrender.com';
- return localStorage.getItem('anvaya-p0-origin')||'';}catch(e){return '';}})();
-function $(id){return document.getElementById(id);}
-function headers(json){var h={};if(json)h['Content-Type']='application/json';
- try{var t=localStorage.getItem('anvaya-p0-token');if(t)h.Authorization='Bearer '+t;
- var s=sessionStorage.getItem('anvaya-session');if(s)h['X-Anvaya-Session']=s;}catch(e){}return h;}
-function status(m){$('stStatus').textContent=m||'';}
-function errText(j,fallback){return (j&&(j.detail||j.message||(j.error&&j.error.message)))||fallback;}
-async function postJson(path,body){var r=await fetch(api+path,{method:'POST',headers:headers(true),body:JSON.stringify(body)});
- var j=await r.json().catch(function(){return{};});if(!r.ok)throw new Error(errText(j,'Please try again in a moment.'));return j;}
-var langs=[['en-IN','English'],['te-IN','Telugu'],['hi-IN','Hindi'],['ta-IN','Tamil'],['kn-IN','Kannada'],['ml-IN','Malayalam'],['bn-IN','Bengali'],['gu-IN','Gujarati'],['or-IN','Odia'],['ur-IN','Urdu']];
-function fill(sel,extra){if(extra){var o=document.createElement('option');o.value=extra[0];o.textContent=extra[1];sel.appendChild(o);}
- langs.forEach(function(l){var o=document.createElement('option');o.value=l[0];o.textContent=l[1];sel.appendChild(o);});}
-fill($('stLang'));fill($('stSttLang'),['unknown','Auto-detect']);fill($('stTtsLang'));
-fill($('stTrFrom'),['auto','Auto-detect']);fill($('stTrTo'));fill($('stAnviLang'));
-var saved='te-IN';try{saved=localStorage.getItem('anvaya-language')||saved;}catch(e){}
-if(!langs.some(function(l){return l[0]===saved;}))saved='te-IN';
-$('stLang').value=saved;$('stTtsLang').value=saved;$('stTrTo').value=saved;$('stAnviLang').value=saved;
-$('stTrFrom').value='en-IN';
-$('stLang').onchange=function(){var v=$('stLang').value;
- $('stTtsLang').value=v;$('stTrTo').value=v;$('stAnviLang').value=v;
- try{localStorage.setItem('anvaya-language',v);}catch(e){}
- status('Language set to '+$('stLang').selectedOptions[0].textContent+'.');};
-function busy(btn,on,label){btn.disabled=on;if(label)btn.textContent=label;}
-/* Voice to Text — Saaras via POST /transcribe */
-var recorder=null,chunks=[],stream=null;
-async function transcribe(blob,name){if(!$('stConsent').checked){status('Please tick the consent box first.');return;}
- var fd=new FormData();fd.append('audio',blob,name||'voice.webm');
- fd.append('language_code',$('stSttLang').value);fd.append('consent_confirmed','true');
- status('Saaras is listening…');
- var r=await fetch(api+'/transcribe',{method:'POST',headers:headers(false),body:fd});
- var j=await r.json().catch(function(){return{};});
- if(!r.ok)throw new Error(errText(j,'We could not hear that clearly. Please try again.'));
- $('stTranscript').textContent=j.transcript||'';
- status('Done — transcribed by Saaras'+(j.language_code?' ('+j.language_code+')':'')+'.');}
-$('stRecord').onclick=async function(){var btn=$('stRecord');
- if(recorder&&recorder.state==='recording'){recorder.stop();return;}
- if(!$('stConsent').checked){status('Please tick the consent box first.');return;}
- try{stream=await navigator.mediaDevices.getUserMedia({audio:true});
-  chunks=[];recorder=new MediaRecorder(stream);
-  recorder.ondataavailable=function(e){if(e.data.size)chunks.push(e.data);};
-  recorder.onstop=async function(){stream.getTracks().forEach(function(t){t.stop();});
-   btn.textContent='● Record';
-   try{await transcribe(new Blob(chunks,{type:recorder.mimeType||'audio/webm'}),'voice.webm');}
-   catch(e){status(e.message);}};
-  recorder.start();btn.textContent='■ Stop';status('Recording… tap Stop when done.');
- }catch(e){status('Microphone permission is needed to record. You can upload audio instead.');}};
-$('stAudioFile').onchange=async function(){var f=$('stAudioFile').files[0];if(!f)return;
- try{await transcribe(f,f.name);}catch(e){status(e.message);}};
-/* Text to Voice — Bulbul via POST /speak (audio/wav) */
-var audioUrl=null;
-async function speakText(text,lang,outEl){if(!text.trim()){status('Type some words first.');return;}
- status('Bulbul is preparing the voice…');
- var r=await fetch(api+'/speak',{method:'POST',headers:headers(true),
-  body:JSON.stringify({text:text,language_code:lang})});
- if(!r.ok){var j=await r.json().catch(function(){return{};});
-  if(lang==='ur-IN'&&'speechSynthesis' in window){var u=new SpeechSynthesisUtterance(text);u.lang=lang;
-   speechSynthesis.cancel();speechSynthesis.speak(u);
-   if(outEl)outEl.textContent='Browser voice (demo) — Bulbul has no Urdu voice yet.';
-   status('Read aloud with the browser voice (demo).');return;}
-  throw new Error(errText(j,'Read-aloud could not be prepared just now.'));}
- var blob=await r.blob();if(audioUrl)URL.revokeObjectURL(audioUrl);
- audioUrl=URL.createObjectURL(blob);var a=$('stAudio');a.src=audioUrl;a.hidden=false;a.play();
- if(outEl)outEl.textContent='';status('Speaking with Bulbul.');}
-$('stSpeak').onclick=async function(){var b=$('stSpeak');busy(b,true);
- try{await speakText($('stTtsText').value,$('stTtsLang').value,$('stTtsOut'));}
- catch(e){status(e.message);}busy(b,false);};
-/* Translate — Mayura via POST /translate */
-$('stSwap').onclick=function(){var f=$('stTrFrom').value,t=$('stTrTo').value;
- if(f==='auto'){status('Choose a From language first, then swap.');return;}
- $('stTrFrom').value=t;$('stTrTo').value=f;};
-$('stTranslate').onclick=async function(){var b=$('stTranslate');busy(b,true);
- try{status('Mayura is translating…');
-  var j=await postJson('/translate',{text:$('stTrText').value,
-   source_language_code:$('stTrFrom').value,target_language_code:$('stTrTo').value});
-  $('stTrOut').textContent=j.translated_text||'';status('Translated by Mayura.');}
- catch(e){status(e.message);}busy(b,false);};
-$('stTrSpeak').onclick=async function(){try{
-  await speakText($('stTrOut').textContent,$('stTrTo').value,$('stTrOut'));}
- catch(e){status(e.message);}};
-/* Ask Anvi — Sarvam 105B via POST /companion/chat */
-$('stAsk').onclick=async function(){var b=$('stAsk');busy(b,true);
- try{status('Anvi is thinking…');
-  var j=await postJson('/companion/chat',{messages:[{role:'user',content:$('stAnviText').value}],
-   language_code:$('stAnviLang').value,purpose:'companion'});
-  $('stAnviOut').textContent=j.reply||'';status('Anvi replied (Sarvam 105B).');}
- catch(e){status(e.message);}busy(b,false);};
-$('stAnviSpeak').onclick=async function(){try{
-  await speakText($('stAnviOut').textContent,$('stAnviLang').value,null);}
- catch(e){status(e.message);}};
-/* Place on the main page, before Family Everyday when present */
-function place(){var main=document.querySelector('.wsh-main');var p=$('sarvamTools');
- if(!main||!p||p.parentNode===main)return;
- var master=$('masterPanel');
- if(master&&master.parentNode===main)main.insertBefore(p,master);else main.appendChild(p);}
-place();var raf=0;
-new MutationObserver(function(){if(raf)return;
- raf=requestAnimationFrame(function(){raf=0;place();});}).observe(document.body,{childList:true,subtree:true});
-window.AnvayaSarvamTools={version:1};
-})();
-</script>
-<!-- /SARVAM-TOOLS -->
 
-<!-- ROHITH: bottom Home button (desktop, where mobile bottom nav is hidden) -->
-<style>
-#rohithHomeBtn{display:none}
-@media(min-width:981px){
- #rohithHomeBtn{display:flex;align-items:center;gap:8px;position:fixed;left:50%;transform:translateX(-50%);
-  bottom:calc(18px + env(safe-area-inset-bottom));z-index:665;border:1px solid #b8925a88;border-radius:999px;
-  padding:12px 22px;font:inherit;font-weight:800;cursor:pointer;color:#2e1f0e;
-  background:linear-gradient(120deg,#e9b558,#d99a35 60%,#c9852a);box-shadow:0 18px 36px -16px rgba(93,64,28,.65)}
- #rohithHomeBtn:hover{transform:translateX(-50%) translateY(-2px)}
- body:not([data-route^="home"]) #rohithHomeBtn{display:none}
-}
-</style>
-<script>
-(function(){
- function add(){
-  if(document.getElementById('rohithHomeBtn'))return;
-  var b=document.createElement('button');b.type='button';b.id='rohithHomeBtn';
-  b.textContent='🏠 Home';b.setAttribute('aria-label','Home');
-  b.onclick=function(){
-    var nav=document.querySelector('.master-nav button[data-master="home"]')||
-            document.querySelector('.wsh-mobile button[data-wsh-section="home"]');
-    if(nav)nav.click();
-    location.hash='#/home';
-    var main=document.querySelector('.wsh-main');if(main)main.scrollTo({top:0,behavior:'smooth'});
-    window.scrollTo({top:0,behavior:'smooth'});
-  };
-  document.body.appendChild(b);
- }
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add();
-})();
-</script>
+<script>try{[localStorage,sessionStorage].forEach(function(s){for(var i=0;i<s.length;i++){var k=s.key(i),v=s.getItem(k);if(v&&v.indexOf('Sai')>-1){s.setItem(k,v.replace(/Sai's/g,"Rohith's").replace(/\bSai\b/g,'Rohith'));}}});}catch(e){}</script>
+<style>#rohithHomeBtn{display:none}@media(min-width:981px){#rohithHomeBtn{display:flex;align-items:center;gap:8px;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:665;border:1px solid #b8925a88;border-radius:999px;padding:12px 22px;font:inherit;font-weight:800;cursor:pointer;color:#2e1f0e;background:linear-gradient(120deg,#e9b558,#d99a35 60%,#c9852a);box-shadow:0 18px 36px -16px rgba(93,64,28,.65)}body:not([data-route^="home"]) #rohithHomeBtn{display:none}}</style>
+<script>(function(){function add(){if(document.getElementById('rohithHomeBtn'))return;var b=document.createElement('button');b.type='button';b.id='rohithHomeBtn';b.textContent='🏠 Home';b.onclick=function(){var nav=document.querySelector('.master-nav button[data-master="home"]')||document.querySelector('.wsh-mobile button[data-wsh-section="home"]');if(nav)nav.click();location.hash='#/home';window.scrollTo({top:0,behavior:'smooth'});};document.body.appendChild(b);}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add();})();</script>
 </body>
 </html>
