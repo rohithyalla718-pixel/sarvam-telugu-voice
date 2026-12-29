@@ -2699,9 +2699,9 @@ body.evening .fix-album{border-color:#3a2c1e!important}
   transition:opacity .6s ease;mix-blend-mode:soft-light;
   background:radial-gradient(520px circle at var(--pl-x,50%) var(--pl-y,40%),
     rgba(255,214,140,.85),rgba(255,190,110,.35) 42%,transparent 68%)}
-body.pointer-light-on #anvayaPointerLight{opacity:.55}
+body #anvayaPointerLight.pointer-light-on{opacity:.55}
 body.evening #anvayaPointerLight{mix-blend-mode:screen;opacity:0}
-body.evening.pointer-light-on #anvayaPointerLight{opacity:.28}
+body.evening #anvayaPointerLight.pointer-light-on{opacity:.28}
 
 /* Elder / reduced motion: completely still */
 body.elder *,body.elder *::before,body.elder *::after{
@@ -13664,7 +13664,6 @@ else init();
       }, 160);
     }
     if (main) main.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
   }
 
   window.AnvayaDoor3D = {
@@ -15123,13 +15122,6 @@ var reduced=window.matchMedia("(prefers-reduced-motion:reduce)").matches;
 if(fine&&!reduced){
   var raf=0;
   document.addEventListener("pointermove",function(e){
-    if(document.body.classList.contains("elder")||document.body.classList.contains("is-scrolling"))return;
-    if(raf)return;raf=requestAnimationFrame(function(){raf=0;
-      var x=(e.clientX/innerWidth-.5)*14,y=(e.clientY/innerHeight-.5)*10;
-      document.documentElement.style.setProperty("--bg-x",x.toFixed(1)+"px");
-      document.documentElement.style.setProperty("--bg-y",y.toFixed(1)+"px");
-    });},{passive:true});
-  document.addEventListener("pointermove",function(e){
     if(document.body.classList.contains("elder"))return;
     var c=e.target.closest?e.target.closest(".master-card,.fx-card,.hm-card"):null;
     document.querySelectorAll(".tilt-live").forEach(function(n){if(n!==c){n.classList.remove("tilt-live");n.style.transform="";}});
@@ -15162,7 +15154,7 @@ var light=document.createElement("div");light.id="anvayaPointerLight";
 light.setAttribute("aria-hidden","true");document.body.appendChild(light);
 var raf=0,last=null,scrolling=false,scrollTimer=0;
 window.addEventListener("scroll",function(){
-  scrolling=true;document.body.classList.remove("pointer-light-on");
+  scrolling=true;light.classList.remove("pointer-light-on");
   clearTimeout(scrollTimer);scrollTimer=setTimeout(function(){scrolling=false;},160);
 },{passive:true});
 document.addEventListener("pointermove",function(e){
@@ -15171,12 +15163,12 @@ document.addEventListener("pointermove",function(e){
   raf=requestAnimationFrame(function(){raf=0;if(!last)return;
     light.style.setProperty("--pl-x",last.clientX+"px");
     light.style.setProperty("--pl-y",last.clientY+"px");
-    document.body.classList.add("pointer-light-on");});
+    light.classList.add("pointer-light-on");});
 },{passive:true});
 document.addEventListener("pointerleave",function(){
-  document.body.classList.remove("pointer-light-on");},true);
+  light.classList.remove("pointer-light-on");},true);
 document.addEventListener("visibilitychange",function(){
-  if(document.hidden)document.body.classList.remove("pointer-light-on");});
+  if(document.hidden)light.classList.remove("pointer-light-on");});
 })();
 
 </script><!--/LAST:JS-->
@@ -15518,11 +15510,54 @@ function add(role,text){var e=log.querySelector(".anvi-empty");if(e)e.remove();
 function speakMouth(on){clearInterval(speakTimer);if(!on||still())return;var open=false;
  speakTimer=setInterval(function(){open=!open;svgs.forEach(function(v){
   var m=v.querySelector(".anvi-mouth");if(m)m.setAttribute("d",open?"M91 107 q9 8 18 0 q-2 12-9 12 q-7 0-9-12z":"M92 110 q8 5 16 0");});},180);}
+
+/* ANVI-SPEAK-FIX: Anvi must actually speak on the webpage.
+   Text replies are spoken with Bulbul (/speak). When there is no
+   valid family token (demo entry, or a token from before a backend
+   restart), general chat falls back to the existing gated
+   /companion/chat instead of going silent; family data still
+   needs a real family sign-in and is never faked. */
+var anviHist=[];
+function anviLang(){var l=document.documentElement.lang||"en-IN";
+ return /^(te|hi|en|kn|ta|ml|bn|gu|or|ur)-IN$/.test(l)?l:"en-IN";}
+function anviHasAuth(){return !!(localStorage.getItem("anvaya-p0-token")&&
+ localStorage.getItem("anvaya-p0-origin")===api)||!!sessionStorage.getItem("anvaya-session");}
+async function speakReply(text){
+ text=(text||"").trim();if(!text||!api)return false;
+ var lang=anviLang();
+ if(lang==="ur-IN"){ /* Bulbul has no Urdu: labelled browser voice */
+  try{var u=new SpeechSynthesisUtterance(text.slice(0,500));u.lang="ur-IN";
+   speechSynthesis.cancel();speechSynthesis.speak(u);
+   setState("speaking");speakMouth(true);status.textContent="Anvi is speaking (browser voice for Urdu)…";
+   u.onend=function(){speakMouth(false);setState("happy");status.textContent="Done.";};
+   return true;}catch(e){return false;}}
+ try{var r=await fetch(api+"/speak",{method:"POST",headers:headers(),
+   body:JSON.stringify({text:text.slice(0,1800),language_code:lang})});
+  if(!r.ok)throw new Error("speak unavailable");
+  var blob=await r.blob();
+  if(vUrl)URL.revokeObjectURL(vUrl);
+  vUrl=URL.createObjectURL(blob);vAudio=new Audio(vUrl);
+  replayBtn.hidden=false;stopBtn.hidden=false;
+  vAudio.onended=function(){speakMouth(false);stopBtn.hidden=true;setState("happy");status.textContent="Done.";};
+  setState("speaking");speakMouth(true);status.textContent="Anvi is speaking…";
+  try{await vAudio.play();}catch(e){speakMouth(false);status.textContent="Tap Replay to hear Anvi.";}
+  return true;
+ }catch(e){status.textContent="Anvi replied in text — voice could not play just now.";return false;}}
+async function companionAsk(text,out){
+ anviHist.push({role:"user",content:text.slice(0,1900)});
+ var r=await fetch(api+"/companion/chat",{method:"POST",headers:headers(),
+  body:JSON.stringify({messages:anviHist.slice(-20),language_code:anviLang(),purpose:"companion"})});
+ var d=await r.json().catch(function(){return{};});
+ if(!r.ok||!d.reply)throw new Error((d.error&&d.error.message)||"companion unavailable");
+ out.textContent=d.reply;log.scrollTop=log.scrollHeight;
+ anviHist.push({role:"assistant",content:String(d.reply).slice(0,1900)});
+ return d.reply;}
 async function ask(text){last=text;add("user",text);var out=add("assistant","");
- send.disabled=true;retry.hidden=true;setState("thinking");if(/amma|nanna|thatha|peddamma|family|message pampinch/i.test(text)&&localStorage.getItem("anvaya-p0-token")){try{var fr=await fetch(api+"/anvi/ask",{method:"POST",headers:headers(),body:JSON.stringify({question:text})});var fd=await fr.json();add("assistant",fd.message?(fd.member.name+": "+(fd.message.excerpt||"[voice message]")):(fd.answer||fd.note||"No accessible family message yet."));setState("happy");}catch(e){add("assistant","Family lookup needs the real family backend and your sign-in.");setState("error");}send.disabled=false;status.textContent="";return;}status.textContent="Anvi is thinking…";
+ send.disabled=true;retry.hidden=true;setState("thinking");if(/amma|nanna|thatha|peddamma|family|message pampinch/i.test(text)&&localStorage.getItem("anvaya-p0-token")){try{var fr=await fetch(api+"/anvi/ask",{method:"POST",headers:headers(),body:JSON.stringify({question:text})});var fd=await fr.json();var famText=fd.message?(fd.member.name+": "+(fd.message.excerpt||"[voice message]")):(fd.answer||fd.note||"No accessible family message yet.");add("assistant",famText);await speakReply(famText);}catch(e){var famErr="Family lookup needs your real family sign-in. Create or join your family, then ask me again.";add("assistant",famErr);await speakReply(famErr);}send.disabled=false;return;}status.textContent="Anvi is thinking…";
  if(!api){setState("error");status.textContent="Backend not connected. Open with ?api= your backend URL.";
   retry.hidden=false;send.disabled=false;return;}
- try{var r=await fetch(api+"/ai/chat/stream",{method:"POST",headers:headers(),
+ try{if(!anviHasAuth()){var creply=await companionAsk(text,out);await speakReply(creply);send.disabled=false;return;}
+  var r=await fetch(api+"/ai/chat/stream",{method:"POST",headers:headers(),
    body:JSON.stringify({conversation_id:cid,message:text})});
   if(!r.ok||!r.body)throw new Error("unavailable");
   var reader=r.body.getReader(),dec=new TextDecoder(),buf="",got=false;
@@ -15535,11 +15570,12 @@ async function ask(text){last=text;add("user",text);var out=add("assistant","");
      got=true;out.textContent+=ev.text;log.scrollTop=log.scrollHeight;}
     if(ev.type==="error")throw new Error(ev.message||"unavailable");}}
   if(!got)throw new Error("unavailable");
-  speakMouth(false);setState("happy");status.textContent="Done.";
-  setTimeout(function(){if(state==="happy")setState("idle");},2200);
- }catch(e){speakMouth(false);setState("error");
-  status.textContent=localStorage.getItem("anvaya-p0-token")?"Anvi could not reply. Please try again.":"Create or join your family first, then ask Anvi.";
-  retry.hidden=false;if(!out.textContent)out.remove();}
+  speakMouth(false);await speakReply(out.textContent);
+ }catch(e){speakMouth(false);
+  try{out.textContent="";var freply=await companionAsk(text,out);await speakReply(freply);}
+  catch(e2){setState("error");
+   status.textContent="Anvi could not reply just now. Please try again in a moment.";
+   retry.hidden=false;if(!out.textContent)out.remove();}}
  send.disabled=false;}
 send.onclick=function(){var t=input.value.trim();
  if(!t){setState("curious");status.textContent="Write your question first.";return;}
@@ -15568,7 +15604,16 @@ async function sendVoice(blob,mime){
  var ext=mime.indexOf("mp4")>=0?"m4a":mime.indexOf("ogg")>=0?"ogg":"webm";
  var fd=new FormData();fd.append("file",blob,"anvi-voice."+ext);
  fd.append("language","unknown");fd.append("reply_language",document.documentElement.lang||"");fd.append("speak","true");
- try{var r=await fetch(api+"/anvi/voice",{method:"POST",headers:vHeaders(),body:fd});
+ try{if(!anviHasAuth()){
+   var tfd=new FormData();tfd.append("audio",blob,"anvi-voice."+ext);
+   tfd.append("language_code","unknown");tfd.append("consent_confirmed","true");
+   var tr=await fetch(api+"/transcribe",{method:"POST",headers:vHeaders(),body:tfd});
+   var td=await tr.json().catch(function(){return{};});
+   if(!tr.ok||!(td.transcript||td.text))throw new Error((td.error&&td.error.message)||"I could not hear that clearly — please try again.");
+   var heard=td.transcript||td.text;add("user",heard);
+   var vout=add("assistant","");var vreply=await companionAsk(heard,vout);
+   await speakReply(vreply);micBtn.disabled=false;return;}
+  var r=await fetch(api+"/anvi/voice",{method:"POST",headers:vHeaders(),body:fd});
   var d=await r.json().catch(function(){return{};});
   if(!r.ok)throw new Error((d.error&&d.error.message)||d.detail||(r.status===503?"Connect your own Sarvam key to use voice.":"Voice failed — please try again."));
   if(d.transcript)add("user",d.transcript);
