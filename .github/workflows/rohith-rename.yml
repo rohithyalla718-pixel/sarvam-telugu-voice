@@ -1,0 +1,24 @@
+name: Rohith rename
+on:
+  push:
+    branches: [rohith-name-sync]
+    paths: [.github/workflows/rohith-rename.yml]
+permissions:
+  contents: write
+jobs:
+  rename:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: rohith-name-sync
+          fetch-depth: 0
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          SRC=$(git log --all --diff-filter=A --format=%H -- frontend/rohith-index.html | head -1)
+          git show "$SRC:frontend/rohith-index.html" > frontend/index.html
+          git add frontend/index.html
+          git rm .github/workflows/rohith-rename.yml
+          git commit -m "Rohith name sync"
+          git push origin HEAD:rohith-name-sync
