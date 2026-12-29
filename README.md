@@ -17,6 +17,23 @@ missions, important days, and an Elder Mode that keeps everything big,
 clear and calm. The whole app speaks 10 languages: Telugu, Hindi,
 English, Kannada, Tamil, Malayalam, Bengali, Gujarati, Odia and Urdu.
 
+
+## 🎬 Watch Anvaya in 80 seconds
+
+[![Anvaya demo video](assets/anvaya-door.gif)](assets/anvaya-demo-80s.mp4)
+
+**[▶ Play the full demo video](assets/anvaya-demo-80s.mp4)** · **[🏠 Open the live home](https://rohithyalla718-pixel.github.io/sarvam-telugu-voice/frontend/)**
+
+| Enter your Family Door | Voice, in Amma's language |
+|---|---|
+| ![Family Door](assets/anvaya-door.gif) | ![Voice messages](assets/anvaya-voice.gif) |
+| Landing → Door → Family World. One home, three pages. | Text to voice (Bulbul), voice to text (Saaras), translate (Mayura) — inside the message itself. |
+
+| Family Gallery | Meet Anvi, the little light |
+|---|---|
+| ![Family Gallery](assets/anvaya-gallery.gif) | ![Anvi](assets/anvaya-anvi.gif) |
+| Albums that fan out, open, and tell their stories. | A family-member guide who speaks back in your language. |
+
 ## Try it
 
 ### GitHub Pages (live link)
